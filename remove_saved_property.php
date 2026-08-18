@@ -2,11 +2,15 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
+use App\Csrf;
+
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     echo "Unauthorized";
     exit;
 }
+
+Csrf::requireValid();
 
 $user_id = (int)$_SESSION['user_id'];
 $property_id = isset($_POST['property_id']) ? (int)$_POST['property_id'] : 0;

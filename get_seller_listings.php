@@ -24,7 +24,7 @@ while ($row = $result->fetch_assoc()):
     <div class="card mb-3 border-0 shadow-sm">
         <div class="row g-0">
             <div class="col-md-4">
-                <img src="<?= htmlspecialchars($row['main_image']) ?>" class="img-fluid rounded-start" alt="Property Image" style="height: 100%; object-fit: cover;">
+                <img src="<?= htmlspecialchars($row['main_image'] ?? 'assets/images/default-property.jpg') ?>" class="img-fluid rounded-start" alt="Property Image" style="height: 100%; object-fit: cover;">
             </div>
             <div class="col-md-8">
                 <div class="card-body">

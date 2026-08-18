@@ -1,27 +1,44 @@
 <?php
+session_start();
 require_once __DIR__ . '/includes/db.php';
 
+use App\Auth;
+use App\Csrf;
+use App\Support\Upload;
+
+$user_id = Auth::requireLogin();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Csrf::requireValid();
+
     $property_id = (int)$_POST['property_id'];
     $title = $_POST['title'];
     $description = $_POST['description'];
     $price = $_POST['price'];
 
+    // confirm the logged-in user actually owns this property before changing anything
+    $ownerCheck = $conn->prepare("SELECT property_id FROM properties WHERE property_id = ? AND user_id = ?");
+    $ownerCheck->bind_param("ii", $property_id, $user_id);
+    $ownerCheck->execute();
+    if ($ownerCheck->get_result()->num_rows === 0) {
+        http_response_code(403);
+        die("You do not have permission to edit this property.");
+    }
 
-    // handle upload if a new file
-    if (!empty($_FILES['main_image']['name'])) {
-        $targetDir = "uploads/";
-        $filename = basename($_FILES["main_image"]["name"]);
-        $targetFilePath = $targetDir . time() . "_" . $filename;
-        move_uploaded_file($_FILES["main_image"]["tmp_name"], $targetFilePath);
+    try {
+        $newImageFilename = Upload::storeImage($_FILES['main_image'] ?? [], __DIR__ . '/uploads/properties');
+        $newImagePath = $newImageFilename !== null ? 'uploads/properties/' . $newImageFilename : null;
+    } catch (\RuntimeException $e) {
+        http_response_code(422);
+        die("Error updating property: " . $e->getMessage());
+    }
 
-        //update with image
-        $stmt = $conn->prepare("UPDATE properties SET title=?, description=?, price=?, main_image=? WHERE property_id=?");
-        $stmt->bind_param("ssdsi", $title, $description, $price, $targetFilePath, $property_id);
+    if ($newImagePath !== null) {
+        $stmt = $conn->prepare("UPDATE properties SET title=?, description=?, price=?, main_image=? WHERE property_id=? AND user_id=?");
+        $stmt->bind_param("ssdsii", $title, $description, $price, $newImagePath, $property_id, $user_id);
     } else {
-        //update without changing image
-        $stmt = $conn->prepare("UPDATE properties SET title=?, description=?, price=? WHERE property_id=?");
-        $stmt->bind_param("ssdi", $title, $description, $price, $property_id);
+        $stmt = $conn->prepare("UPDATE properties SET title=?, description=?, price=? WHERE property_id=? AND user_id=?");
+        $stmt->bind_param("ssdii", $title, $description, $price, $property_id, $user_id);
     }
 
     if ($stmt->execute()) {

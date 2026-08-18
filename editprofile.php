@@ -2,12 +2,11 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+use App\Auth;
+use App\Csrf;
+use App\Support\Upload;
 
-$user_id = (int)$_SESSION['user_id'];
+$user_id = Auth::requireLogin();
 
 //current user data
 $stmt = $conn->prepare("SELECT * FROM users WHERE user_id = ?");
@@ -21,6 +20,8 @@ if (!$user) {
 
 //form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Csrf::requireValid();
+
     $first_name = $_POST['first_name'] ?? $user['first_name'];
     $last_name = $_POST['last_name'] ?? $user['last_name'];
     $email = $_POST['email'] ?? $user['email'];
@@ -28,43 +29,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $bio = $_POST['bio'] ?? $user['bio'];
     $username = $_POST['username'] ?? $user['username'];
 
-    //file upload
+    //file upload (validated: extension/MIME whitelist, random filename)
     $profile_pic = $user['profile_pic'];
-    if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] === UPLOAD_ERR_OK) {
-        $upload_dir = __DIR__ . '/uploads/profile_pics/';
-        if (!file_exists($upload_dir)) {
-            mkdir($upload_dir, 0777, true);
-        }
-
-        $file_ext = pathinfo($_FILES['profile_pic']['name'], PATHINFO_EXTENSION);
-        $file_name = 'user_' . $user_id . '_' . time() . '.' . $file_ext;
-        $file_path = $upload_dir . $file_name;
-
-        if (move_uploaded_file($_FILES['profile_pic']['tmp_name'], $file_path)) {
-            $profile_pic = 'uploads/profile_pics/' . $file_name;
+    try {
+        $uploadedFilename = Upload::storeImage($_FILES['profile_pic'] ?? [], __DIR__ . '/uploads/profile_pics');
+        if ($uploadedFilename !== null) {
+            $profile_pic = 'uploads/profile_pics/' . $uploadedFilename;
             // Delete old profile pic if it exists and isn't the default
             if ($user['profile_pic'] && !str_contains($user['profile_pic'], 'default-profile.jpg')) {
                 @unlink(__DIR__ . '/' . $user['profile_pic']);
             }
         }
+    } catch (\RuntimeException $e) {
+        $error_message = "Error updating profile: " . $e->getMessage();
     }
 
-    //update database
-    $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ?, bio = ?, username = ?, profile_pic = ? WHERE user_id = ?");
-    $stmt->bind_param("sssssssi", $first_name, $last_name, $email, $phone, $bio, $username, $profile_pic, $user_id);
+    if (empty($error_message)) {
+        //update database
+        $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ?, bio = ?, username = ?, profile_pic = ? WHERE user_id = ?");
+        $stmt->bind_param("sssssssi", $first_name, $last_name, $email, $phone, $bio, $username, $profile_pic, $user_id);
 
-    if ($stmt->execute()) {
-        $_SESSION['success_message'] = "Profile updated successfully!";
+        if ($stmt->execute()) {
+            $_SESSION['success_message'] = "Profile updated successfully!";
 
-        //redirect based on that users  role
-        if ($user['role'] === 'seller') {
-            header("Location: userpage.php");
+            //redirect based on that users  role
+            if ($user['role'] === 'seller') {
+                header("Location: userpage.php");
+            } else {
+                header("Location: buyerpage.php");
+            }
+            exit;
         } else {
-            header("Location: buyerpage.php");
+            $error_message = "Error updating profile: " . $conn->error;
         }
-        exit;
-    } else {
-        $error_message = "Error updating profile: " . $conn->error;
     }
 }
 ?>
@@ -403,6 +400,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form class="profile-form" method="POST" enctype="multipart/form-data">
+            <?= Csrf::field() ?>
             <div class="form-group profile-pic">
                 <div class="profile-pic-container">
                     <img

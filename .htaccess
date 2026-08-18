@@ -1,0 +1,8 @@
+# Block direct web access to application internals that live alongside the
+# public entry-point scripts in this project (no separate /public webroot).
+RewriteEngine On
+RewriteRule ^(src|tests|database|vendor)/ - [F,L]
+
+<FilesMatch "^(\.env(\.example)?|composer\.(json|lock|phar)|composer-setup\.php|phpunit\.xml(\.dist)?|README\.md)$">
+    Require all denied
+</FilesMatch>

@@ -1,0 +1,25 @@
+# Dependencies
+/vendor/
+composer.phar
+
+# Environment / secrets
+.env
+
+# IDE / OS
+/.idea/
+*.iml
+*.lnk
+.DS_Store
+Thumbs.db
+
+# Uploaded user content (not source) — keep the directory structure only
+/uploads/profile_pics/*
+/uploads/properties/*
+!/uploads/profile_pics/.gitkeep
+!/uploads/properties/.gitkeep
+
+# PHPUnit
+/.phpunit.cache/
+.phpunit.result.cache
+
+# Composer lock is intentionally kept out of gitignore (checked in for reproducible installs)

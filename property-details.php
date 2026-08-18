@@ -1,6 +1,8 @@
 <?php
 session_start();
-include '../includes/db.php';
+include __DIR__ . '/includes/db.php';
+
+use App\Csrf;
 
 //properties from database
 $properties = [];
@@ -692,7 +694,7 @@ if (isset($_SESSION['user_id'])) {
                 <li class="nav-item">
                     <?php
                     if (isset($_SESSION['user_id'])) {
-                        require_once '../includes/db.php';
+                        require_once __DIR__ . '/includes/db.php';
 
                         $user_id = (int)$_SESSION['user_id'];
                         $stmt = $conn->prepare("SELECT role FROM users WHERE user_id = ?");
@@ -743,7 +745,7 @@ if (isset($_SESSION['user_id'])) {
         <div class="property-card">
             <div class="property-image-container">
                 <span class="property-badge"><?php echo htmlspecialchars($property['transaction_type']); ?></span>
-                <img src="<?php echo htmlspecialchars($property['main_image']); ?>"
+                <img src="<?php echo htmlspecialchars($property['main_image'] ?? 'assets/images/default-property.jpg'); ?>"
                      alt="<?php echo htmlspecialchars($property['title']); ?>"
                      class="property-image">
             </div>
@@ -834,6 +836,7 @@ if (isset($_SESSION['user_id'])) {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    const CSRF_TOKEN = "<?= \App\Csrf::token() ?>";
 
     document.addEventListener('DOMContentLoaded', function() {
         // hover effect
@@ -866,7 +869,7 @@ if (isset($_SESSION['user_id'])) {
             fetch('save_property.php', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                body: 'property_id=' + encodeURIComponent(propertyId)
+                body: 'property_id=' + encodeURIComponent(propertyId) + '&csrf_token=' + encodeURIComponent(CSRF_TOKEN)
             })
                 .then(response => response.text())
                 .then(data => {

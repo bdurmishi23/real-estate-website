@@ -2,10 +2,14 @@
 require_once __DIR__ . '/includes/db.php';
 session_start();
 
+use App\Csrf;
+
 if (!isset($_SESSION['user_id'])) {
     echo "unauthorized";
     exit;
 }
+
+Csrf::requireValid();
 
 $transaction_id = $_POST['transaction_id'] ?? null;
 $user_id = (int)$_SESSION['user_id'];

@@ -1,24 +1,27 @@
 <?php
 session_start();
-include '../includes/db.php';
+include __DIR__ . '/includes/db.php';
 
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+use App\Csrf;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    // input sanitization
-    $username = trim(filter_input(INPUT_POST, "username", FILTER_SANITIZE_STRING));
-    $email = trim(filter_input(INPUT_POST, "email", FILTER_SANITIZE_EMAIL));
+    Csrf::requireValid();
+
+    // input handling (values are bound via prepared statements below and
+    // htmlspecialchars()-escaped on output; FILTER_SANITIZE_STRING is deprecated
+    // since PHP 8.1 and no longer relevant here)
+    $username = trim($_POST["username"] ?? '');
+    $email = trim(filter_input(INPUT_POST, "email", FILTER_SANITIZE_EMAIL) ?? '');
     $password = $_POST["password"];
     $confirm_password = $_POST["confirm_password"];
-    $first_name = trim(filter_input(INPUT_POST, "first_name", FILTER_SANITIZE_STRING));
-    $last_name = trim(filter_input(INPUT_POST, "last_name", FILTER_SANITIZE_STRING));
-    $phone = trim(filter_input(INPUT_POST, "phone", FILTER_SANITIZE_STRING));
+    $first_name = trim($_POST["first_name"] ?? '');
+    $last_name = trim($_POST["last_name"] ?? '');
+    $phone = trim($_POST["phone"] ?? '');
     $role = $_POST["role"];
-    $address = trim(filter_input(INPUT_POST, "address", FILTER_SANITIZE_STRING));
-    $city = trim(filter_input(INPUT_POST, "city", FILTER_SANITIZE_STRING));
-    $state = trim(filter_input(INPUT_POST, "state", FILTER_SANITIZE_STRING));
-    $zip_code = trim(filter_input(INPUT_POST, "zip_code", FILTER_SANITIZE_STRING));
+    $address = trim($_POST["address"] ?? '');
+    $city = trim($_POST["city"] ?? '');
+    $state = trim($_POST["state"] ?? '');
+    $zip_code = trim($_POST["zip_code"] ?? '');
 
     //do passwords match
     if ($password !== $confirm_password) {
@@ -371,6 +374,7 @@ unset($_SESSION['error'], $_SESSION['success']);
             <?php endif; ?>
 
             <form id="signupForm" method="POST" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>">
+                <?= Csrf::field() ?>
                 <div class="form-row">
                     <div class="form-group">
                         <i class="fas fa-user"></i>

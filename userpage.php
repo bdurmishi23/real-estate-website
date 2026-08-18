@@ -993,7 +993,7 @@ if ($user['role'] === 'seller') {
                 <?php if (! empty($user['phone'])): ?>
                     <div class="meta-item">
                         <i class="fas fa-phone"></i>
-                        <span><?= htmlspecialchars($user['phone']) ?></span>
+                        <span><?= htmlspecialchars($user['phone'] ?? '') ?></span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -1223,6 +1223,7 @@ if ($user['role'] === 'seller') {
 </div>
 
 <script>
+    const CSRF_TOKEN = "<?= \App\Csrf::token() ?>";
 
     document.querySelectorAll('.tab').forEach(tab => {
         tab.addEventListener('click', () => {
@@ -1276,7 +1277,7 @@ if ($user['role'] === 'seller') {
         fetch('delete_property.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `property_id=${propertyId}`
+            body: `property_id=${propertyId}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
         })
             .then(response => response.text())
             .then(result => {
@@ -1306,7 +1307,7 @@ if ($user['role'] === 'seller') {
             fetch('update_status.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: `property_id=${propertyId}&status=${encodeURIComponent(newStatus)}`
+                body: `property_id=${propertyId}&status=${encodeURIComponent(newStatus)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
             })
                 .then(response => response.text())
                 .then(data => {
@@ -1334,7 +1335,7 @@ if ($user['role'] === 'seller') {
         fetch('update_status.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `property_id=${propertyId}&status=${encodeURIComponent(newStatus)}&buyer_username=${encodeURIComponent(buyerUsername)}`
+            body: `property_id=${propertyId}&status=${encodeURIComponent(newStatus)}&buyer_username=${encodeURIComponent(buyerUsername)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
         })
             .then(response => response.text())
             .then(data => {
@@ -1361,6 +1362,7 @@ if ($user['role'] === 'seller') {
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="POST" action="add_property.php" enctype="multipart/form-data">
+                <?= \App\Csrf::field() ?>
                 <div class="modal-header">
                     <h5 class="modal-title" id="addPropertyModalLabel">Add New Property</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -1488,16 +1490,16 @@ if ($user['role'] === 'seller') {
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <input type="text" name="first_name" value="<?= htmlspecialchars($user['first_name']) ?>" placeholder="First Name" class="form-control mb-2">
-                    <input type="text" name="last_name" value="<?= htmlspecialchars($user['last_name']) ?>" placeholder="Last Name" class="form-control mb-2">
+                    <input type="text" name="first_name" value="<?= htmlspecialchars($user['first_name'] ?? '') ?>" placeholder="First Name" class="form-control mb-2">
+                    <input type="text" name="last_name" value="<?= htmlspecialchars($user['last_name'] ?? '') ?>" placeholder="Last Name" class="form-control mb-2">
                     <input type="text" name="username" value="<?= htmlspecialchars($user['username']) ?>" placeholder="Username" class="form-control mb-2">
                     <input type="email" name="email" value="<?= htmlspecialchars($user['email']) ?>" placeholder="Email" class="form-control mb-2">
-                    <input type="text" name="phone" value="<?= htmlspecialchars($user['phone']) ?>" placeholder="Phone" class="form-control mb-2">
-                    <input type="text" name="address" value="<?= htmlspecialchars($user['address']) ?>" placeholder="Address" class="form-control mb-2">
-                    <input type="text" name="city" value="<?= htmlspecialchars($user['city']) ?>" placeholder="City" class="form-control mb-2">
-                    <input type="text" name="state" value="<?= htmlspecialchars($user['state']) ?>" placeholder="State" class="form-control mb-2">
-                    <input type="text" name="zip_code" value="<?= htmlspecialchars($user['zip_code']) ?>" placeholder="Zip Code" class="form-control mb-2">
-                    <textarea name="bio" placeholder="Your Bio" class="form-control mb-2"><?= htmlspecialchars($user['bio']) ?></textarea>
+                    <input type="text" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>" placeholder="Phone" class="form-control mb-2">
+                    <input type="text" name="address" value="<?= htmlspecialchars($user['address'] ?? '') ?>" placeholder="Address" class="form-control mb-2">
+                    <input type="text" name="city" value="<?= htmlspecialchars($user['city'] ?? '') ?>" placeholder="City" class="form-control mb-2">
+                    <input type="text" name="state" value="<?= htmlspecialchars($user['state'] ?? '') ?>" placeholder="State" class="form-control mb-2">
+                    <input type="text" name="zip_code" value="<?= htmlspecialchars($user['zip_code'] ?? '') ?>" placeholder="Zip Code" class="form-control mb-2">
+                    <textarea name="bio" placeholder="Your Bio" class="form-control mb-2"><?= htmlspecialchars($user['bio'] ?? '') ?></textarea>
                     <input type="file" name="profile_pic" class="form-control mb-2">
                     <?php if (!empty($user['profile_pic'])): ?>
                         <img src="<?= htmlspecialchars($user['profile_pic']) ?>" class="img-thumbnail mb-2" width="100">

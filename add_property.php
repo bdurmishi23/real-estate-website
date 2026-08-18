@@ -3,12 +3,15 @@ session_start();
 //database connection file
 require_once 'includes/db.php';
 
+use App\Auth;
+use App\Csrf;
+use App\Support\Upload;
+
 //sees if the user is logged in by verifying the userid,
 // if not logged in redirect them to loginpage
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit;
-}
+Auth::requireLogin();
+Csrf::requireValid();
+
 //get all property details submitted from the form (filled by user) using POST method.
 $title = $_POST['title'];
 $description = $_POST['description'];
@@ -26,24 +29,13 @@ $sq_ft = $_POST['sq_ft'];
 //this ID links the property to the logged-in user.
 $user_id = (int) $_SESSION['user_id'];
 
-//initialize image path as an empty string.
-//check if an image was uploaded and there were no errors in the upload.
-$image_path = '';
-if (isset($_FILES['main_image']) && $_FILES['main_image']['error'] === UPLOAD_ERR_OK) {
-    // Get the file extension of the uploaded image (e.g., jpg, png).
-    $ext = pathinfo($_FILES['main_image']['name'], PATHINFO_EXTENSION);
-    // Generate a unique filename using the current timestamp to avoid file name collisions.
-    $filename = 'property_' . time() . '.' . $ext;
-    //fefine the directory where images will be saved.
-    // if the directory doesn't exist, create it with full permissions(0777).
-    $upload_dir = 'uploads/properties/';
-    if (!is_dir($upload_dir)) mkdir($upload_dir, 0777, true);
-    //set the full path where the image will be stored.
-    //move the uploaded file from temporary location to the desired folder.
-    $destination = $upload_dir . $filename;
-    move_uploaded_file($_FILES['main_image']['tmp_name'], $destination);
-    //save the final path of the image so it can be stored in the database.
-    $image_path = $destination;
+//validate and store the uploaded image (extension/MIME whitelist, random filename)
+try {
+    $uploadedFilename = Upload::storeImage($_FILES['main_image'] ?? [], __DIR__ . '/uploads/properties');
+    $image_path = $uploadedFilename !== null ? 'uploads/properties/' . $uploadedFilename : '';
+} catch (\RuntimeException $e) {
+    http_response_code(422);
+    die("Failed to add property: " . $e->getMessage());
 }
 
 //SQL statement to insert the property data into the 'properties' table.

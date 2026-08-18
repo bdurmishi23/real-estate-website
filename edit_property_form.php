@@ -1,22 +1,30 @@
 <?php
+session_start();
 require_once __DIR__ . '/includes/db.php';
+
+use App\Auth;
+use App\Csrf;
+
+Auth::requireLogin();
 
 if (!isset($_GET['id'])) {
     die('Missing property ID');
 }
 
 $property_id = (int)$_GET['id'];
-$stmt = $conn->prepare("SELECT * FROM properties WHERE property_id = ?");
-$stmt->bind_param("i", $property_id);
+$stmt = $conn->prepare("SELECT * FROM properties WHERE property_id = ? AND user_id = ?");
+$stmt->bind_param("ii", $property_id, $_SESSION['user_id']);
 $stmt->execute();
 $property = $stmt->get_result()->fetch_assoc();
 
 if (!$property) {
+    http_response_code(404);
     die("Property not found.");
 }
 ?>
 
 <form method="POST" action="update_property.php" enctype="multipart/form-data">
+    <?= Csrf::field() ?>
     <input type="hidden" name="property_id" value="<?= $property['property_id'] ?>">
     <div class="modal-header">
         <h5 class="modal-title">Edit Property</h5>

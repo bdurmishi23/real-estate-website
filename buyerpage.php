@@ -942,7 +942,7 @@ $rentals = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
                 <?php if (!empty($user['phone'])): ?>
                     <div class="meta-item">
                         <i class="fas fa-phone"></i>
-                        <span><?= htmlspecialchars($user['phone']) ?></span>
+                        <span><?= htmlspecialchars($user['phone'] ?? '') ?></span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -1277,6 +1277,7 @@ $rentals = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 </div>
 
 <script>
+    const CSRF_TOKEN = "<?= \App\Csrf::token() ?>";
     // tab switching
     document.querySelectorAll('.tab').forEach(tab => {
         tab.addEventListener('click', () => {
@@ -1311,7 +1312,7 @@ $rentals = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         fetch('remove_saved_property.php', {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: 'property_id=' + encodeURIComponent(propertyId)
+            body: 'property_id=' + encodeURIComponent(propertyId) + '&csrf_token=' + encodeURIComponent(CSRF_TOKEN)
         })
             .then(response => response.text())
             .then(result => {
@@ -1378,7 +1379,7 @@ $rentals = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         fetch('pay_rent.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `transaction_id=${transactionId}`
+            body: `transaction_id=${transactionId}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
         })
             .then(res => res.text())
             .then(data => {
@@ -1448,16 +1449,16 @@ $rentals = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
                 </div>
                 <div class="modal-body">
                     <!--dynamic form fields -->
-                    <input type="text" name="first_name" value="<?= htmlspecialchars($user['first_name']) ?>" placeholder="First Name" class="form-control mb-2">
-                    <input type="text" name="last_name" value="<?= htmlspecialchars($user['last_name']) ?>" placeholder="Last Name" class="form-control mb-2">
+                    <input type="text" name="first_name" value="<?= htmlspecialchars($user['first_name'] ?? '') ?>" placeholder="First Name" class="form-control mb-2">
+                    <input type="text" name="last_name" value="<?= htmlspecialchars($user['last_name'] ?? '') ?>" placeholder="Last Name" class="form-control mb-2">
                     <input type="text" name="username" value="<?= htmlspecialchars($user['username']) ?>" placeholder="Username" class="form-control mb-2">
                     <input type="email" name="email" value="<?= htmlspecialchars($user['email']) ?>" placeholder="Email" class="form-control mb-2">
-                    <input type="text" name="phone" value="<?= htmlspecialchars($user['phone']) ?>" placeholder="Phone" class="form-control mb-2">
-                    <input type="text" name="address" value="<?= htmlspecialchars($user['address']) ?>" placeholder="Address" class="form-control mb-2">
-                    <input type="text" name="city" value="<?= htmlspecialchars($user['city']) ?>" placeholder="City" class="form-control mb-2">
-                    <input type="text" name="state" value="<?= htmlspecialchars($user['state']) ?>" placeholder="State" class="form-control mb-2">
-                    <input type="text" name="zip_code" value="<?= htmlspecialchars($user['zip_code']) ?>" placeholder="Zip Code" class="form-control mb-2">
-                    <textarea name="bio" placeholder="Your Bio" class="form-control mb-2"><?= htmlspecialchars($user['bio']) ?></textarea>
+                    <input type="text" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>" placeholder="Phone" class="form-control mb-2">
+                    <input type="text" name="address" value="<?= htmlspecialchars($user['address'] ?? '') ?>" placeholder="Address" class="form-control mb-2">
+                    <input type="text" name="city" value="<?= htmlspecialchars($user['city'] ?? '') ?>" placeholder="City" class="form-control mb-2">
+                    <input type="text" name="state" value="<?= htmlspecialchars($user['state'] ?? '') ?>" placeholder="State" class="form-control mb-2">
+                    <input type="text" name="zip_code" value="<?= htmlspecialchars($user['zip_code'] ?? '') ?>" placeholder="Zip Code" class="form-control mb-2">
+                    <textarea name="bio" placeholder="Your Bio" class="form-control mb-2"><?= htmlspecialchars($user['bio'] ?? '') ?></textarea>
                     <input type="file" name="profile_pic" class="form-control mb-2">
                     <?php if (!empty($user['profile_pic'])): ?>
                         <img src="<?= htmlspecialchars($user['profile_pic']) ?>" class="img-thumbnail mb-2" width="100">

@@ -2,10 +2,17 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
-if (!isset($_SESSION['user_id'])) {
+use App\Auth;
+use App\Csrf;
+
+$user_id = Auth::id();
+
+if (!$user_id) {
     echo 'unauthorized';
     exit;
 }
+
+Csrf::requireValid();
 
 $property_id = $_POST['property_id'] ?? null;
 $new_status = $_POST['status'] ?? null;
@@ -13,6 +20,16 @@ $buyer_username = $_POST['buyer_username'] ?? null;
 
 if (!$property_id || !$new_status) {
     echo 'missing data';
+    exit;
+}
+
+// confirm the logged-in user owns this property before changing its status
+$ownerCheck = $conn->prepare("SELECT property_id FROM properties WHERE property_id = ? AND user_id = ?");
+$ownerCheck->bind_param("ii", $property_id, $user_id);
+$ownerCheck->execute();
+if ($ownerCheck->get_result()->num_rows === 0) {
+    http_response_code(403);
+    echo 'unauthorized';
     exit;
 }
 

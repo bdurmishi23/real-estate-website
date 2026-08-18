@@ -1,10 +1,12 @@
 <?php
 session_start();
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-include '../includes/db.php';
+include __DIR__ . '/includes/db.php';
+
+use App\Csrf;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    Csrf::requireValid();
+
     $username = $_POST["username"];
     $password = $_POST["password"];
 
@@ -311,6 +313,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <?php endif; ?>
 
             <form method="POST" action="<?php echo htmlspecialchars($_SERVER["PHP_SELF"]); ?>">
+                <?= Csrf::field() ?>
                 <div class="form-group">
                     <i class="fas fa-user"></i>
                     <input type="text" name="username" placeholder="Username" required>

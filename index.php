@@ -988,6 +988,7 @@ while ($row = $result->fetch_assoc()) {
 
 <script src="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.js"></script>
 <script>
+    const CSRF_TOKEN = "<?= \App\Csrf::token() ?>";
     document.addEventListener('DOMContentLoaded', function() {
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function(e) {
@@ -1117,7 +1118,7 @@ while ($row = $result->fetch_assoc()) {
         fetch('delete_review.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: `review_id=${encodeURIComponent(reviewId)}`
+            body: `review_id=${encodeURIComponent(reviewId)}&csrf_token=${encodeURIComponent(CSRF_TOKEN)}`
         })
             .then(res => res.text())
             .then(result => {
@@ -1133,6 +1134,7 @@ while ($row = $result->fetch_assoc()) {
     document.getElementById('reviewForm').addEventListener('submit', function (e) {
         e.preventDefault();
         const formData = new FormData(this);
+        formData.append('csrf_token', CSRF_TOKEN);
 
         fetch('submit_review.php', {
             method: 'POST',

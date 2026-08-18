@@ -30,7 +30,7 @@ $p = $result->fetch_assoc();
 <div class="modal-body">
     <div class="row">
         <div class="col-md-6">
-            <img src="<?= htmlspecialchars($p['main_image']) ?>" alt="Property Image" class="img-fluid rounded">
+            <img src="<?= htmlspecialchars($p['main_image'] ?? 'assets/images/default-property.jpg') ?>" alt="Property Image" class="img-fluid rounded">
         </div>
         <div class="col-md-6">
             <p><strong>Price:</strong> €<?= number_format($p['price'], 2) ?></p>

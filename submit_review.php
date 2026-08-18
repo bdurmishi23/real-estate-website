@@ -2,11 +2,15 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
+use App\Csrf;
+
 // check login
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     exit('not_logged_in');
 }
+
+Csrf::requireValid();
 
 $user_id = (int)$_SESSION['user_id'];
 $seller_id = isset($_POST['seller_id']) ? (int)$_POST['seller_id'] : 0;
