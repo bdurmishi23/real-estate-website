@@ -4,8 +4,6 @@ require_once __DIR__ . '/includes/db.php';
 
 use App\Auth;
 use App\Models\PropertyModel;
-use App\Models\SavedPropertyModel;
-use App\Models\TransactionModel;
 use App\Models\UserModel;
 
 // if logged in
@@ -23,26 +21,17 @@ if (!$user) {
     exit;
 }
 
-//arrays initialized with null values
-$properties = [];
-$saved_properties = [];
-$purchases = [];
+// this dashboard is seller-only; buyers have their own dashboard
+if ($user['role'] !== 'seller') {
+    header("Location: buyerpage.php");
+    exit;
+}
 
 //active listed properties
-if ($user['role'] === 'seller') {
-    $propertyModel = new PropertyModel($conn);
-    $properties = $propertyModel->activeForSeller($user_id);
-    //sold or rented properties
-    $properties_sold = $propertyModel->soldOrRentedForSeller($user_id);
-
-// saved and purchased properties
-} else {
-    // Saved properties
-    $saved_properties = (new SavedPropertyModel($conn))->forUser($user_id);
-
-    //purchased properties
-    $purchases = (new TransactionModel($conn))->purchasedProperties($user_id);
-}
+$propertyModel = new PropertyModel($conn);
+$properties = $propertyModel->activeForSeller($user_id);
+//sold or rented properties
+$properties_sold = $propertyModel->soldOrRentedForSeller($user_id);
 ?>
 
 
@@ -1461,6 +1450,7 @@ if ($user['role'] === 'seller') {
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form action="editprofile.php" method="POST" enctype="multipart/form-data">
+                <?= \App\Csrf::field() ?>
                 <div class="modal-header">
                     <h5 class="modal-title" id="editProfileLabel">Edit Profile</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

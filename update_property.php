@@ -17,6 +17,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $description = $_POST['description'];
     $price = (float) $_POST['price'];
 
+    if ($price < 0) {
+        http_response_code(422);
+        die("Error updating property: price cannot be negative.");
+    }
+
     $properties = new PropertyModel($conn);
 
     // confirm the logged-in user actually owns this property before changing anything
@@ -33,7 +38,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         die("Error updating property: " . $e->getMessage());
     }
 
-    if ($properties->updateOwned($property_id, $user_id, $title, $description, $price, $newImagePath)) {
+    try {
+        $updated = $properties->updateOwned($property_id, $user_id, $title, $description, $price, $newImagePath);
+    } catch (\mysqli_sql_exception $e) {
+        http_response_code(422);
+        die("Error updating property: please check the values you entered.");
+    }
+
+    if ($updated) {
         header("Location: userpage.php");
         exit;
     } else {

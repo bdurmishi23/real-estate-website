@@ -21,6 +21,18 @@ final class ReviewModelTest extends DatabaseTestCase
         $this->assertSame(5, (int) $reviews[0]['rating']);
     }
 
+    public function testHasReviewedReflectsExistingReview(): void
+    {
+        $seller = $this->insertUser(['username' => 'seller_' . uniqid()]);
+        $buyer = $this->insertUser(['username' => 'buyer_' . uniqid(), 'role' => 'buyer']);
+
+        $model = new ReviewModel(static::$conn);
+        $this->assertFalse($model->hasReviewed($seller, $buyer));
+
+        $model->create($seller, $buyer, 5, 'Great agent!');
+        $this->assertTrue($model->hasReviewed($seller, $buyer));
+    }
+
     public function testDeleteOwnedByBuyerRefusesOtherBuyers(): void
     {
         $seller = $this->insertUser(['username' => 'seller_' . uniqid()]);

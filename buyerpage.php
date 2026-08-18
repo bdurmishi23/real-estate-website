@@ -1412,6 +1412,7 @@ $rentals = $transactionModel->rentalsWithDetails($user_id);
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form action="editprofile.php" method="POST" enctype="multipart/form-data">
+                <?= \App\Csrf::field() ?>
                 <div class="modal-header">
                     <h5 class="modal-title" id="editProfileLabel">Edit Profile</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>

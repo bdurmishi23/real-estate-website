@@ -40,25 +40,35 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password_hash = password_hash($password, PASSWORD_DEFAULT);
     $users = new UserModel($conn);
 
+    if (!in_array($role, ['buyer', 'seller'], true)) {
+        $_SESSION['error'] = 'Invalid role selected!';
+        header("Location: ".$_SERVER['PHP_SELF']);
+        exit;
+    }
+
     //checkif username/pass already exist
     if ($users->existsByUsernameOrEmail($username, $email)) {
         $_SESSION['error'] = 'Username or email already exists!';
         header("Location: ".$_SERVER['PHP_SELF']);
         exit;
     } else {
-        $user_id = $users->create([
-            'username' => $username,
-            'email' => $email,
-            'password_hash' => $password_hash,
-            'first_name' => $first_name,
-            'last_name' => $last_name,
-            'phone' => $phone,
-            'role' => $role,
-            'address' => $address,
-            'city' => $city,
-            'state' => $state,
-            'zip_code' => $zip_code,
-        ]);
+        try {
+            $user_id = $users->create([
+                'username' => $username,
+                'email' => $email,
+                'password_hash' => $password_hash,
+                'first_name' => $first_name,
+                'last_name' => $last_name,
+                'phone' => $phone,
+                'role' => $role,
+                'address' => $address,
+                'city' => $city,
+                'state' => $state,
+                'zip_code' => $zip_code,
+            ]);
+        } catch (\mysqli_sql_exception $e) {
+            $user_id = null;
+        }
 
         if ($user_id) {
             // Set session variables
@@ -67,8 +77,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION['role'] = $role;
             $_SESSION['success'] = 'Account created successfully!';
 
-            //send to userpage
-            header("Location: userpage.php");
+            //redirect based on role, same as login.php
+            header("Location: " . ($role === 'buyer' ? 'buyerpage.php' : 'userpage.php'));
             exit;
         } else {
             $_SESSION['error'] = 'Error creating account.';

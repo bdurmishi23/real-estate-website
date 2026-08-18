@@ -36,8 +36,16 @@ if ($users->role($seller_id) !== 'seller') {
     exit('invalid_seller');
 }
 
+$reviews = new ReviewModel($conn);
+
+//one review per buyer per seller
+if ($reviews->hasReviewed($seller_id, $user_id)) {
+    http_response_code(409);
+    exit('already_reviewed');
+}
+
 //insert
-if ((new ReviewModel($conn))->create($seller_id, $user_id, $rating, $comment)) {
+if ($reviews->create($seller_id, $user_id, $rating, $comment)) {
     echo "success";
 } else {
     http_response_code(500);

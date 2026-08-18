@@ -45,15 +45,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($error_message)) {
         //update database
-        $updated = $users->updateProfile($user_id, [
-            'first_name' => $first_name,
-            'last_name' => $last_name,
-            'email' => $email,
-            'phone' => $phone,
-            'bio' => $bio,
-            'username' => $username,
-            'profile_pic' => $profile_pic,
-        ]);
+        try {
+            $updated = $users->updateProfile($user_id, [
+                'first_name' => $first_name,
+                'last_name' => $last_name,
+                'email' => $email,
+                'phone' => $phone,
+                'bio' => $bio,
+                'username' => $username,
+                'profile_pic' => $profile_pic,
+            ]);
+        } catch (\mysqli_sql_exception $e) {
+            $updated = false;
+            $error_message = "Error updating profile: that username or email is already taken.";
+        }
 
         if ($updated) {
             $_SESSION['success_message'] = "Profile updated successfully!";
@@ -65,8 +70,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header("Location: buyerpage.php");
             }
             exit;
-        } else {
-            $error_message = "Error updating profile: " . $conn->error;
+        } elseif (empty($error_message)) {
+            $error_message = "Error updating profile.";
         }
     }
 }

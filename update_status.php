@@ -26,6 +26,12 @@ if (!$property_id || !$new_status) {
     exit;
 }
 
+if (!in_array($new_status, ['active', 'sold', 'rented'], true)) {
+    http_response_code(422);
+    echo 'invalid status';
+    exit;
+}
+
 $properties = new PropertyModel($conn);
 $transactions = new TransactionModel($conn);
 

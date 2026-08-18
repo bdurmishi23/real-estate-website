@@ -1058,20 +1058,6 @@ $activeProperties = (new PropertyModel($conn))->activeListings(3);
             }
         });
     });
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function(e) {
-            e.preventDefault();
-            const targetId = this.getAttribute('href');
-            if (targetId === '#') return;
-
-            const targetElement = document.querySelector(targetId);
-            if (targetElement) {
-                targetElement.scrollIntoView({
-                    behavior: 'smooth'
-                });
-            }
-        });
-    });
     function loadReviews(sellerId) {
         const modal = new bootstrap.Modal(document.getElementById('reviewModal'));
         const body = document.getElementById('reviewModalBody');
@@ -1128,6 +1114,8 @@ $activeProperties = (new PropertyModel($conn))->activeListings(3);
                     alert("Review submitted successfully.");
                     bootstrap.Modal.getInstance(document.getElementById('writeReviewModal')).hide();
                     loadReviews(formData.get('seller_id'));
+                } else if (result.trim() === 'already_reviewed') {
+                    alert("You've already reviewed this agent.");
                 } else {
                     alert("Error: " + result);
                 }

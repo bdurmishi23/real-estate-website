@@ -29,7 +29,7 @@ foreach ($listings as $row):
                     <h5 class="card-title"><?= htmlspecialchars($row['title']) ?></h5>
                     <p class="card-text">
                         <strong>Location:</strong> <?= htmlspecialchars($row['city']) ?>, <?= htmlspecialchars($row['state']) ?><br>
-                        <strong>Price:</strong> $<?= number_format($row['price'], 2) ?>
+                        <strong>Price:</strong> €<?= number_format($row['price'], 2) ?>
                     </p>
                 </div>
             </div>

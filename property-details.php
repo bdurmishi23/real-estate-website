@@ -724,7 +724,7 @@ $properties = (new PropertyModel($conn))->activeListings(12);
                      class="property-image">
             </div>
             <div class="property-details">
-                <div class="property-price">$<?php echo number_format($property['price']); ?></div>
+                <div class="property-price">€<?php echo number_format($property['price']); ?></div>
                 <h3 class="property-title"><?php echo htmlspecialchars($property['title']); ?></h3>
                 <div class="property-address">
                     <i class="fas fa-map-marker-alt"></i>

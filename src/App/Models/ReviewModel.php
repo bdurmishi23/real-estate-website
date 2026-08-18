@@ -26,6 +26,15 @@ final class ReviewModel
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
 
+    public function hasReviewed(int $sellerId, int $buyerId): bool
+    {
+        $stmt = $this->conn->prepare("SELECT 1 FROM reviews WHERE seller_id = ? AND buyer_id = ?");
+        $stmt->bind_param("ii", $sellerId, $buyerId);
+        $stmt->execute();
+
+        return $stmt->get_result()->num_rows > 0;
+    }
+
     public function create(int $sellerId, int $buyerId, int $rating, string $comment): bool
     {
         $stmt = $this->conn->prepare("INSERT INTO reviews (seller_id, buyer_id, rating, comment, created_at) VALUES (?, ?, ?, ?, NOW())");
