@@ -4,18 +4,16 @@ require_once __DIR__ . '/includes/db.php';
 
 use App\Auth;
 use App\Csrf;
+use App\Models\PropertyModel;
 
-Auth::requireLogin();
+$user_id = Auth::requireLogin();
 
 if (!isset($_GET['id'])) {
     die('Missing property ID');
 }
 
 $property_id = (int)$_GET['id'];
-$stmt = $conn->prepare("SELECT * FROM properties WHERE property_id = ? AND user_id = ?");
-$stmt->bind_param("ii", $property_id, $_SESSION['user_id']);
-$stmt->execute();
-$property = $stmt->get_result()->fetch_assoc();
+$property = (new PropertyModel($conn))->findOwnedBy($property_id, $user_id);
 
 if (!$property) {
     http_response_code(404);

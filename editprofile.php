@@ -4,15 +4,14 @@ require_once __DIR__ . '/includes/db.php';
 
 use App\Auth;
 use App\Csrf;
+use App\Models\UserModel;
 use App\Support\Upload;
 
 $user_id = Auth::requireLogin();
+$users = new UserModel($conn);
 
 //current user data
-$stmt = $conn->prepare("SELECT * FROM users WHERE user_id = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
+$user = $users->findById($user_id);
 
 if (!$user) {
     die("User not found.");
@@ -46,10 +45,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($error_message)) {
         //update database
-        $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ?, phone = ?, bio = ?, username = ?, profile_pic = ? WHERE user_id = ?");
-        $stmt->bind_param("sssssssi", $first_name, $last_name, $email, $phone, $bio, $username, $profile_pic, $user_id);
+        $updated = $users->updateProfile($user_id, [
+            'first_name' => $first_name,
+            'last_name' => $last_name,
+            'email' => $email,
+            'phone' => $phone,
+            'bio' => $bio,
+            'username' => $username,
+            'profile_pic' => $profile_pic,
+        ]);
 
-        if ($stmt->execute()) {
+        if ($updated) {
             $_SESSION['success_message'] = "Profile updated successfully!";
 
             //redirect based on that users  role

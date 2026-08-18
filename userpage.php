@@ -2,22 +2,20 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
-// if logged in
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+use App\Auth;
+use App\Models\PropertyModel;
+use App\Models\SavedPropertyModel;
+use App\Models\TransactionModel;
+use App\Models\UserModel;
 
-$user_id = (int)$_SESSION['user_id'];
+// if logged in
+$user_id = Auth::requireLogin();
 if ($user_id <= 0) {
     die("Invalid session user_id.");
 }
 
 // get user
-$stmt = $conn->prepare("SELECT * FROM users WHERE user_id = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
+$user = (new UserModel($conn))->findById($user_id);
 
 if (!$user) {
     session_destroy();
@@ -32,40 +30,18 @@ $purchases = [];
 
 //active listed properties
 if ($user['role'] === 'seller') {
-    $stmt = $conn->prepare("SELECT * FROM properties WHERE user_id = ? AND status = 'active'");
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $properties = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-//sold or rented properties
-    $stmt = $conn->prepare("SELECT * FROM properties WHERE user_id = ? AND (status = 'sold' OR status = 'rented')");
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $properties_sold = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-
+    $propertyModel = new PropertyModel($conn);
+    $properties = $propertyModel->activeForSeller($user_id);
+    //sold or rented properties
+    $properties_sold = $propertyModel->soldOrRentedForSeller($user_id);
 
 // saved and purchased properties
 } else {
     // Saved properties
-    $stmt = $conn->prepare("
-        SELECT p.*
-        FROM saved_properties s
-        JOIN properties p ON s.property_id = p.property_id
-        WHERE s.user_id = ?
-    ");
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $saved_properties = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $saved_properties = (new SavedPropertyModel($conn))->forUser($user_id);
 
     //purchased properties
-    $stmt = $conn->prepare("
-        SELECT p.*
-        FROM user_transactions t
-        JOIN properties p ON t.property_id = p.property_id
-        WHERE t.user_id = ? AND t.transaction_type = 'purchase'
-    ");
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $purchases = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $purchases = (new TransactionModel($conn))->purchasedProperties($user_id);
 }
 ?>
 

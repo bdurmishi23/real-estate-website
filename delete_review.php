@@ -3,6 +3,7 @@ session_start();
 require_once __DIR__ . '/includes/db.php';
 
 use App\Csrf;
+use App\Models\ReviewModel;
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
@@ -20,12 +21,9 @@ if ($review_id <= 0) {
 }
 
 //is this user's review
-$stmt = $conn->prepare("DELETE FROM reviews WHERE id = ? AND buyer_id = ?");
-$stmt->bind_param("ii", $review_id, $user_id);
-
-if ($stmt->execute()) {
+if ((new ReviewModel($conn))->deleteOwnedByBuyer($review_id, $user_id)) {
     echo 'success';
 } else {
-    http_response_code(500);
-    echo 'error: ' . $stmt->error;
+    http_response_code(404);
+    echo 'not_found';
 }

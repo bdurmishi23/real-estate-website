@@ -3,29 +3,10 @@ session_start();
 include __DIR__ . '/includes/db.php';
 
 use App\Csrf;
+use App\Models\PropertyModel;
 
 //properties from database
-$properties = [];
-$query = "SELECT * FROM properties WHERE status = 'active' ORDER BY created_at DESC LIMIT 12";
-$result = $conn->query($query);
-if ($result) {
-    $properties = $result->fetch_all(MYSQLI_ASSOC);
-}
-
-$accountLink = '<a href="login.php" class="nav-link"><i class="fas fa-user"></i> Login</a>';
-
-if (isset($_SESSION['user_id'])) {
-    $user_id = (int)$_SESSION['user_id'];
-    $stmt = $conn->prepare("SELECT role FROM users WHERE user_id = ?");
-    $stmt->bind_param("i", $user_id);
-    $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
-
-    if ($user) {
-        $destination = $user['role'] === 'buyer' ? 'buyerpage.php' : 'userpage.php';
-        $accountLink = '<a href="' . $destination . '" class="nav-link"><i class="fas fa-user"></i> Account</a>';
-    }
-}
+$properties = (new PropertyModel($conn))->activeListings(12);
 ?>
 
 <!DOCTYPE html>
@@ -694,16 +675,9 @@ if (isset($_SESSION['user_id'])) {
                 <li class="nav-item">
                     <?php
                     if (isset($_SESSION['user_id'])) {
-                        require_once __DIR__ . '/includes/db.php';
+                        $role = (new \App\Models\UserModel($conn))->role((int) $_SESSION['user_id']);
 
-                        $user_id = (int)$_SESSION['user_id'];
-                        $stmt = $conn->prepare("SELECT role FROM users WHERE user_id = ?");
-                        $stmt->bind_param("i", $user_id);
-                        $stmt->execute();
-                        $result = $stmt->get_result();
-                        $user = $result->fetch_assoc();
-
-                        if ($user && $user['role'] === 'buyer') {
+                        if ($role === 'buyer') {
                             echo '<a href="buyerpage.php" class="nav-link"><i class="fas fa-user"></i> Account</a>';
                         } else {
                             echo '<a href="userpage.php" class="nav-link"><i class="fas fa-user"></i> Account</a>';

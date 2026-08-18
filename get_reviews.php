@@ -2,6 +2,9 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
+use App\Models\ReviewModel;
+use App\Models\UserModel;
+
 $seller_id = isset($_GET['seller_id']) ? (int)$_GET['seller_id'] : 0;
 
 $html = '';
@@ -14,29 +17,19 @@ if ($seller_id <= 0) {
 }
 
 //reviews
-$stmt = $conn->prepare("
-    SELECT r.id, r.buyer_id, r.rating, r.comment, r.created_at, u.first_name, u.last_name
-    FROM reviews r
-    JOIN users u ON r.buyer_id = u.user_id
-    WHERE r.seller_id = ?
-    ORDER BY r.created_at DESC
-");
+$reviews = (new ReviewModel($conn))->forSeller($seller_id);
 
-$stmt->bind_param("i", $seller_id);
-$stmt->execute();
-$result = $stmt->get_result();
-
-if ($result->num_rows === 0) {
+if (count($reviews) === 0) {
     $html .= "<p class='text-muted'>No reviews yet for this agent.</p>";
 } else {
-    while ($row = $result->fetch_assoc()) {
+    foreach ($reviews as $row) {
         $reviewId = (int) $row['id'];
         $reviewOwnerId = (int) $row['buyer_id'];
         $isOwner = $currentUserId && $currentUserId === $reviewOwnerId;
 
         $name = htmlspecialchars(trim($row['first_name'] . ' ' . $row['last_name']));
         $rating = (int) $row['rating'];
-        $comment = htmlspecialchars($row['comment']);
+        $comment = htmlspecialchars($row['comment'] ?? '');
         $date = date("M j, Y", strtotime($row['created_at']));
 
         $html .= "<div class='mb-3 p-3 border rounded position-relative'>
@@ -58,10 +51,7 @@ if ($result->num_rows === 0) {
 
 //check if user can review
 if ($currentUserId) {
-    $stmt = $conn->prepare("SELECT role FROM users WHERE user_id = ?");
-    $stmt->bind_param("i", $currentUserId);
-    $stmt->execute();
-    $role = $stmt->get_result()->fetch_assoc()['role'] ?? '';
+    $role = (new UserModel($conn))->role((int) $currentUserId);
     if ($role === 'buyer') {
         $canReview = true;
     }

@@ -1,6 +1,8 @@
 <?php
 require_once 'includes/db.php';
 
+use App\Models\PropertyModel;
+
 if (!isset($_GET['id'])) {
     http_response_code(400);
     echo "<div class='p-4'>Invalid property ID.</div>";
@@ -8,19 +10,13 @@ if (!isset($_GET['id'])) {
 }
 
 $property_id = (int)$_GET['id'];
+$p = (new PropertyModel($conn))->find($property_id);
 
-$stmt = $conn->prepare("SELECT * FROM properties WHERE property_id = ?");
-$stmt->bind_param("i", $property_id);
-$stmt->execute();
-$result = $stmt->get_result();
-
-if ($result->num_rows === 0) {
+if (!$p) {
     http_response_code(404);
     echo "<div class='p-4'>Property not found.</div>";
     exit;
 }
-
-$p = $result->fetch_assoc();
 ?>
 
 <div class="modal-header">

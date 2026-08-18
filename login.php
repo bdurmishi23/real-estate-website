@@ -3,6 +3,7 @@ session_start();
 include __DIR__ . '/includes/db.php';
 
 use App\Csrf;
+use App\Models\UserModel;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     Csrf::requireValid();
@@ -10,19 +11,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $username = $_POST["username"];
     $password = $_POST["password"];
 
-    //if user exists
-    $stmt = $conn->prepare("SELECT * FROM users WHERE username = ?");
-    if (!$stmt) {
-        die("Prepare failed: " . $conn->error);
-    }
-
-    $stmt->bind_param("s", $username);
-    if (!$stmt->execute()) {
-        die("Execute failed: " . $stmt->error);
-    }
-
-    $result = $stmt->get_result();
-    $user = $result->fetch_assoc();
+    $user = (new UserModel($conn))->findByUsername($username);
 
     if ($user) {
         if (password_verify($password, $user['password_hash'])) {

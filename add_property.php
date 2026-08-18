@@ -5,11 +5,12 @@ require_once 'includes/db.php';
 
 use App\Auth;
 use App\Csrf;
+use App\Models\PropertyModel;
 use App\Support\Upload;
 
 //sees if the user is logged in by verifying the userid,
 // if not logged in redirect them to loginpage
-Auth::requireLogin();
+$user_id = Auth::requireLogin();
 Csrf::requireValid();
 
 //get all property details submitted from the form (filled by user) using POST method.
@@ -26,9 +27,6 @@ $bedrooms = $_POST['bedrooms'];
 $bathrooms = $_POST['bathrooms'];
 $sq_ft = $_POST['sq_ft'];
 
-//this ID links the property to the logged-in user.
-$user_id = (int) $_SESSION['user_id'];
-
 //validate and store the uploaded image (extension/MIME whitelist, random filename)
 try {
     $uploadedFilename = Upload::storeImage($_FILES['main_image'] ?? [], __DIR__ . '/uploads/properties');
@@ -38,28 +36,26 @@ try {
     die("Failed to add property: " . $e->getMessage());
 }
 
-//SQL statement to insert the property data into the 'properties' table.
-//use placeholders (?) to prevent SQL injection.
-$stmt = $conn->prepare("
-    INSERT INTO properties 
-    (title, description, property_type, transaction_type, address, city, state, zip_code, price, bedrooms, bathrooms, sq_ft, main_image, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-");
+$propertyId = (new PropertyModel($conn))->create([
+    'title' => $title,
+    'description' => $description,
+    'property_type' => $property_type,
+    'transaction_type' => $transaction_type,
+    'address' => $address,
+    'city' => $city,
+    'state' => $state,
+    'zip_code' => $zip_code,
+    'price' => $price,
+    'bedrooms' => $bedrooms,
+    'bathrooms' => $bathrooms,
+    'sq_ft' => $sq_ft,
+    'main_image' => $image_path,
+    'user_id' => $user_id,
+]);
 
-//bind the variables to the prepared SQL statement with their data types:
-//s = string, d = double (for price), i = integer (for user ID).
-$stmt->bind_param(
-    "sssssssddiidsi",
-    $title, $description, $property_type, $transaction_type, $address, $city, $state, $zip_code,
-    $price, $bedrooms, $bathrooms, $sq_ft, $image_path, $user_id
-);
-//execute the SQL insert.
-//if successful,redirect the user to their dashboard page.
-if ($stmt->execute()) {
+if ($propertyId) {
     header("Location: userpage.php");
     exit;
-}
-//if there's an error during execution, display the error message from the database connection.
-else {
-    echo "Failed to add property: " . $conn->error;
+} else {
+    echo "Failed to add property.";
 }

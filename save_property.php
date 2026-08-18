@@ -3,6 +3,8 @@ session_start();
 require_once __DIR__ . '/includes/db.php';
 
 use App\Csrf;
+use App\Models\SavedPropertyModel;
+use App\Models\UserModel;
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
@@ -22,33 +24,24 @@ if ($property_id <= 0) {
 }
 
 //check role
-$stmt = $conn->prepare("SELECT role FROM users WHERE user_id = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$result = $stmt->get_result();
-$user = $result->fetch_assoc();
+$role = (new UserModel($conn))->role($user_id);
 
-if (!$user || $user['role'] !== 'buyer') {
+if ($role !== 'buyer') {
     http_response_code(403);
     echo "forbidden";
     exit;
 }
 
-//do not allow duplicate entries
-$stmt = $conn->prepare("SELECT 1 FROM saved_properties WHERE user_id = ? AND property_id = ?");
-$stmt->bind_param("ii", $user_id, $property_id);
-$stmt->execute();
-$result = $stmt->get_result();
+$savedProperties = new SavedPropertyModel($conn);
 
-if ($result->num_rows > 0) {
+//do not allow duplicate entries
+if ($savedProperties->isSaved($user_id, $property_id)) {
     echo "already_saved";
     exit;
 }
 
 // save
-$stmt = $conn->prepare("INSERT INTO saved_properties (user_id, property_id, saved_at) VALUES (?, ?, NOW())");
-$stmt->bind_param("ii", $user_id, $property_id);
-if ($stmt->execute()) {
+if ($savedProperties->save($user_id, $property_id)) {
     echo "success";
 } else {
     echo "error";

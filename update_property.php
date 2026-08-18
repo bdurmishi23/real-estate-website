@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/db.php';
 
 use App\Auth;
 use App\Csrf;
+use App\Models\PropertyModel;
 use App\Support\Upload;
 
 $user_id = Auth::requireLogin();
@@ -14,13 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $property_id = (int)$_POST['property_id'];
     $title = $_POST['title'];
     $description = $_POST['description'];
-    $price = $_POST['price'];
+    $price = (float) $_POST['price'];
+
+    $properties = new PropertyModel($conn);
 
     // confirm the logged-in user actually owns this property before changing anything
-    $ownerCheck = $conn->prepare("SELECT property_id FROM properties WHERE property_id = ? AND user_id = ?");
-    $ownerCheck->bind_param("ii", $property_id, $user_id);
-    $ownerCheck->execute();
-    if ($ownerCheck->get_result()->num_rows === 0) {
+    if (!$properties->isOwnedBy($property_id, $user_id)) {
         http_response_code(403);
         die("You do not have permission to edit this property.");
     }
@@ -33,19 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         die("Error updating property: " . $e->getMessage());
     }
 
-    if ($newImagePath !== null) {
-        $stmt = $conn->prepare("UPDATE properties SET title=?, description=?, price=?, main_image=? WHERE property_id=? AND user_id=?");
-        $stmt->bind_param("ssdsii", $title, $description, $price, $newImagePath, $property_id, $user_id);
-    } else {
-        $stmt = $conn->prepare("UPDATE properties SET title=?, description=?, price=? WHERE property_id=? AND user_id=?");
-        $stmt->bind_param("ssdii", $title, $description, $price, $property_id, $user_id);
-    }
-
-    if ($stmt->execute()) {
+    if ($properties->updateOwned($property_id, $user_id, $title, $description, $price, $newImagePath)) {
         header("Location: userpage.php");
         exit;
     } else {
-        echo "Error updating property: " . $stmt->error;
+        echo "Error updating property.";
     }
 }
 ?>

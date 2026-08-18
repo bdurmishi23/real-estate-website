@@ -2,18 +2,15 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
-    exit;
-}
+use App\Auth;
+use App\Models\SavedPropertyModel;
+use App\Models\TransactionModel;
+use App\Models\UserModel;
 
-$user_id = (int)$_SESSION['user_id'];
+$user_id = Auth::requireLogin();
 
 //user data
-$stmt = $conn->prepare("SELECT * FROM users WHERE user_id = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
+$user = (new UserModel($conn))->findById($user_id);
 
 if (!$user) {
     session_destroy();
@@ -21,43 +18,15 @@ if (!$user) {
     exit;
 }
 
-
 //saved properties
-$stmt = $conn->prepare("
-    SELECT p.*, s.saved_at
-    FROM saved_properties s
-    JOIN properties p ON s.property_id = p.property_id
-    WHERE s.user_id = ?
-");
-
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$saved_properties = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-
+$saved_properties = (new SavedPropertyModel($conn))->forUser($user_id);
 
 //purchases
-$stmt = $conn->prepare("
-    SELECT p.*, t.transaction_date, t.amount, t.transaction_type, t.status
-    FROM user_transactions t
-    JOIN properties p ON t.property_id = p.property_id
-    WHERE t.user_id = ? AND t.transaction_type = 'purchase'
-");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$purchases = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$transactionModel = new TransactionModel($conn);
+$purchases = $transactionModel->purchasesWithDetails($user_id);
 
 //rentals
-$stmt = $conn->prepare("
-    SELECT p.*, t.transaction_id, t.transaction_date, t.amount, t.transaction_type, t.status
-    FROM user_transactions t
-    JOIN properties p ON t.property_id = p.property_id
-    WHERE t.user_id = ? AND t.transaction_type = 'rental'
-");
-
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$rentals = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-
+$rentals = $transactionModel->rentalsWithDetails($user_id);
 ?>
 
 

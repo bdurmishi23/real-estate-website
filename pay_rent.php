@@ -3,6 +3,7 @@ require_once __DIR__ . '/includes/db.php';
 session_start();
 
 use App\Csrf;
+use App\Models\TransactionModel;
 
 if (!isset($_SESSION['user_id'])) {
     echo "unauthorized";
@@ -11,7 +12,7 @@ if (!isset($_SESSION['user_id'])) {
 
 Csrf::requireValid();
 
-$transaction_id = $_POST['transaction_id'] ?? null;
+$transaction_id = (int) ($_POST['transaction_id'] ?? 0);
 $user_id = (int)$_SESSION['user_id'];
 
 if (!$transaction_id) {
@@ -19,15 +20,10 @@ if (!$transaction_id) {
     exit;
 }
 
+$transactions = new TransactionModel($conn);
+
 // check ownership & type
-$stmt = $conn->prepare("
-    SELECT user_id, property_id, amount, transaction_date 
-    FROM user_transactions 
-    WHERE transaction_id = ? AND user_id = ? AND transaction_type = 'rental'
-");
-$stmt->bind_param("ii", $transaction_id, $user_id);
-$stmt->execute();
-$data = $stmt->get_result()->fetch_assoc();
+$data = $transactions->findOwnedRental($transaction_id, $user_id);
 
 if (!$data) {
     echo "Invalid transaction";
@@ -35,33 +31,17 @@ if (!$data) {
 }
 
 //set transaction=completed
-$update = $conn->prepare("UPDATE user_transactions SET status = 'completed' WHERE transaction_id = ?");
-$update->bind_param("i", $transaction_id);
-$update->execute();
-
-if ($update->affected_rows === 0) {
+if (!$transactions->markCompleted($transaction_id)) {
     echo "update failed";
     exit;
 }
 
 //create next months rent  if it doesnt exist
 $next_date = date('Y-m-d', strtotime($data['transaction_date'] . ' +1 month'));
-$check = $conn->prepare("
-    SELECT transaction_id FROM user_transactions 
-    WHERE user_id = ? AND property_id = ? AND transaction_date = ? AND transaction_type = 'rental'
-");
-$check->bind_param("iis", $user_id, $data['property_id'], $next_date);
-$check->execute();
-$exists = $check->get_result()->fetch_assoc();
+$property_id = (int) $data['property_id'];
 
-if (!$exists) {
-    $insert = $conn->prepare("
-        INSERT INTO user_transactions 
-        (user_id, property_id, transaction_type, transaction_date, amount, status)
-        VALUES (?, ?, 'rental', ?, ?, 'pending')
-    ");
-    $insert->bind_param("iisd", $user_id, $data['property_id'], $next_date, $data['amount']);
-    $insert->execute();
+if (!$transactions->existsForDate($user_id, $property_id, $next_date)) {
+    $transactions->createRental($user_id, $property_id, $next_date, (float) $data['amount']);
 }
 
 echo "success";

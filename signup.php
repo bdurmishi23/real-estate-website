@@ -3,6 +3,7 @@ session_start();
 include __DIR__ . '/includes/db.php';
 
 use App\Csrf;
+use App\Models\UserModel;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     Csrf::requireValid();
@@ -37,39 +38,29 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 //password
     $password_hash = password_hash($password, PASSWORD_DEFAULT);
+    $users = new UserModel($conn);
 
     //checkif username/pass already exist
-    $check_stmt = $conn->prepare("SELECT * FROM users WHERE username = ? OR email = ?");
-    if (!$check_stmt) {
-        $_SESSION['error'] = 'Database error: '.$conn->error;
-        header("Location: ".$_SERVER['PHP_SELF']);
-        exit;
-    }
-
-    $check_stmt->bind_param("ss", $username, $email);
-    $check_stmt->execute();
-    $result = $check_stmt->get_result();
-
-    if ($result->num_rows > 0) {
+    if ($users->existsByUsernameOrEmail($username, $email)) {
         $_SESSION['error'] = 'Username or email already exists!';
         header("Location: ".$_SERVER['PHP_SELF']);
         exit;
     } else {
-        //insert new user
-        $insert_stmt = $conn->prepare("INSERT INTO users (username, email, password_hash, first_name, last_name, phone, role, address, city, state, zip_code, created_at) 
-                                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+        $user_id = $users->create([
+            'username' => $username,
+            'email' => $email,
+            'password_hash' => $password_hash,
+            'first_name' => $first_name,
+            'last_name' => $last_name,
+            'phone' => $phone,
+            'role' => $role,
+            'address' => $address,
+            'city' => $city,
+            'state' => $state,
+            'zip_code' => $zip_code,
+        ]);
 
-        if (!$insert_stmt) {
-            $_SESSION['error'] = 'Database error: '.$conn->error;
-            header("Location: ".$_SERVER['PHP_SELF']);
-            exit;
-        }
-
-        $insert_stmt->bind_param("sssssssssss", $username, $email, $password_hash, $first_name, $last_name, $phone, $role, $address, $city, $state, $zip_code);
-
-        if ($insert_stmt->execute()) {
-            $user_id = $insert_stmt->insert_id;
-
+        if ($user_id) {
             // Set session variables
             $_SESSION['user_id'] = $user_id;
             $_SESSION['username'] = $username;
@@ -80,7 +71,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: userpage.php");
             exit;
         } else {
-            $_SESSION['error'] = 'Error creating account: ' . $insert_stmt->error;
+            $_SESSION['error'] = 'Error creating account.';
             header("Location: ".$_SERVER['PHP_SELF']);
             exit;
         }

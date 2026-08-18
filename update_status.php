@@ -4,6 +4,9 @@ require_once __DIR__ . '/includes/db.php';
 
 use App\Auth;
 use App\Csrf;
+use App\Models\PropertyModel;
+use App\Models\TransactionModel;
+use App\Models\UserModel;
 
 $user_id = Auth::id();
 
@@ -14,7 +17,7 @@ if (!$user_id) {
 
 Csrf::requireValid();
 
-$property_id = $_POST['property_id'] ?? null;
+$property_id = (int) ($_POST['property_id'] ?? 0);
 $new_status = $_POST['status'] ?? null;
 $buyer_username = $_POST['buyer_username'] ?? null;
 
@@ -23,31 +26,25 @@ if (!$property_id || !$new_status) {
     exit;
 }
 
+$properties = new PropertyModel($conn);
+$transactions = new TransactionModel($conn);
+
 // confirm the logged-in user owns this property before changing its status
-$ownerCheck = $conn->prepare("SELECT property_id FROM properties WHERE property_id = ? AND user_id = ?");
-$ownerCheck->bind_param("ii", $property_id, $user_id);
-$ownerCheck->execute();
-if ($ownerCheck->get_result()->num_rows === 0) {
+if (!$properties->isOwnedBy($property_id, $user_id)) {
     http_response_code(403);
     echo 'unauthorized';
     exit;
 }
 
 // update property status
-$stmt = $conn->prepare("UPDATE properties SET status = ? WHERE property_id = ?");
-$stmt->bind_param("si", $new_status, $property_id);
-$stmt->execute();
-
-if ($stmt->affected_rows === 0 && $conn->affected_rows === 0) {
+if (!$properties->updateStatusOwned($property_id, $user_id, $new_status)) {
     echo 'update failed';
     exit;
 }
 
 //if status is back to active remove any transactions
 if ($new_status === 'active') {
-    $delete = $conn->prepare("DELETE FROM user_transactions WHERE property_id = ?");
-    $delete->bind_param("i", $property_id);
-    $delete->execute();
+    $transactions->deleteForProperty($property_id);
     echo 'success';
     exit;
 }
@@ -60,58 +57,35 @@ if (in_array($new_status, ['sold', 'rented'], true)) {
     }
 
     //get buyer user_id
-    $stmt = $conn->prepare("SELECT user_id FROM users WHERE username = ? AND role = 'buyer'");
-    $stmt->bind_param("s", $buyer_username);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    if ($result->num_rows === 0) {
+    $buyer = (new UserModel($conn))->findByUsername($buyer_username);
+    if (!$buyer || $buyer['role'] !== 'buyer') {
         echo 'buyer not found';
         exit;
     }
 
-    $buyer = $result->fetch_assoc();
-    $buyer_id = $buyer['user_id'];
+    $buyer_id = (int) $buyer['user_id'];
 
     //check if transaction already exists
-    $check = $conn->prepare("SELECT * FROM user_transactions WHERE user_id = ? AND property_id = ?");
-    $check->bind_param("ii", $buyer_id, $property_id);
-    $check->execute();
-    $existing = $check->get_result()->fetch_assoc();
+    if (!$transactions->existsForBuyerAndProperty($buyer_id, $property_id)) {
+        $property = $properties->find($property_id);
 
-    if (!$existing) {
-        //get price
-        $priceStmt = $conn->prepare("SELECT price FROM properties WHERE property_id = ?");
-        $priceStmt->bind_param("i", $property_id);
-        $priceStmt->execute();
-        $priceRow = $priceStmt->get_result()->fetch_assoc();
-
-        if (!$priceRow) {
+        if (!$property) {
             echo 'property not found';
             exit;
         }
 
-        $amount = (float)$priceRow['price'];
-        $transaction_type = $new_status === 'sold' ? 'purchase' : 'rental';
+        $amount = (float) $property['price'];
         $date = date("Y-m-d");
-        $status = $transaction_type === 'rental' ? 'pending' : 'completed';
-        $due_date = $transaction_type === 'rental' ? date("Y-m-01", strtotime('+1 month')) : null;
 
-        if ($transaction_type === 'rental') {
-            $stmt = $conn->prepare("
-                INSERT INTO user_transactions (user_id, property_id, transaction_type, transaction_date, amount, status, due_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->bind_param("iissdss", $buyer_id, $property_id, $transaction_type, $date, $amount, $status, $due_date);
+        if ($new_status === 'rented') {
+            $due_date = date("Y-m-01", strtotime('+1 month'));
+            $inserted = $transactions->createRental($buyer_id, $property_id, $date, $amount, 'pending', $due_date);
         } else {
-            $stmt = $conn->prepare("
-                INSERT INTO user_transactions (user_id, property_id, transaction_type, transaction_date, amount, status)
-                VALUES (?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->bind_param("iissds", $buyer_id, $property_id, $transaction_type, $date, $amount, $status);
+            $inserted = $transactions->createPurchase($buyer_id, $property_id, $date, $amount, 'completed');
         }
 
-        if (!$stmt->execute()) {
-            echo 'transaction insert failed: ' . $stmt->error;
+        if (!$inserted) {
+            echo 'transaction insert failed';
             exit;
         }
     }

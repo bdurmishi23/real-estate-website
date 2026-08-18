@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/db.php';
 
+use App\Models\PropertyModel;
+
 if (!isset($_GET['seller_id'])) {
     http_response_code(400);
     echo "Invalid request.";
@@ -8,18 +10,14 @@ if (!isset($_GET['seller_id'])) {
 }
 
 $seller_id = (int)$_GET['seller_id'];
+$listings = (new PropertyModel($conn))->forSeller($seller_id);
 
-$stmt = $conn->prepare("SELECT property_id, title, price, city, state, main_image FROM properties WHERE user_id = ?");
-$stmt->bind_param("i", $seller_id);
-$stmt->execute();
-$result = $stmt->get_result();
-
-if ($result->num_rows === 0) {
+if (count($listings) === 0) {
     echo "<p class='text-center text-muted'>No listings found for this agent.</p>";
     exit;
 }
 
-while ($row = $result->fetch_assoc()):
+foreach ($listings as $row):
     ?>
     <div class="card mb-3 border-0 shadow-sm">
         <div class="row g-0">
@@ -37,4 +35,4 @@ while ($row = $result->fetch_assoc()):
             </div>
         </div>
     </div>
-<?php endwhile; ?>
+<?php endforeach; ?>

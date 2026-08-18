@@ -2,23 +2,11 @@
 session_start();
 require_once __DIR__ . '/includes/db.php';
 
-$agents = [];
-$stmt = $conn->prepare("SELECT user_id, first_name, last_name, phone, email, bio, profile_pic FROM users WHERE role = 'seller'");
-$stmt->execute();
-$result = $stmt->get_result();
+use App\Models\PropertyModel;
+use App\Models\UserModel;
 
-while ($row = $result->fetch_assoc()) {
-    $agents[] = $row;
-}
-
-$activeProperties = [];
-$stmt = $conn->prepare("SELECT * FROM properties WHERE status = 'active' ORDER BY created_at DESC LIMIT 3");
-$stmt->execute();
-$result = $stmt->get_result();
-while ($row = $result->fetch_assoc()) {
-    $activeProperties[] = $row;
-}
-
+$agents = (new UserModel($conn))->sellers();
+$activeProperties = (new PropertyModel($conn))->activeListings(3);
 ?>
 
 
@@ -732,13 +720,7 @@ while ($row = $result->fetch_assoc()) {
                 <li class="nav-item">
                     <?php if (isset($_SESSION['user_id'])): ?>
                         <?php
-                        require_once __DIR__ . '/includes/db.php';
-                        $stmt = $conn->prepare("SELECT role FROM users WHERE user_id = ?");
-                        $stmt->bind_param("i", $_SESSION['user_id']);
-                        $stmt->execute();
-                        $roleResult = $stmt->get_result()->fetch_assoc();
-                        $role = $roleResult['role'] ?? 'buyer';
-
+                        $role = (new \App\Models\UserModel($conn))->role((int) $_SESSION['user_id']) ?? 'buyer';
                         $userPage = ($role === 'buyer') ? 'buyerpage.php' : 'userpage.php';
                         ?>
                         <a href="<?= $userPage ?>" class="nav-link">
