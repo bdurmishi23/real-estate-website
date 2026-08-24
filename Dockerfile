@@ -18,9 +18,12 @@ RUN docker-php-ext-install mysqli fileinfo
 # ones - installing unzip/git above can retrigger apache2's package
 # postinst hooks and re-enable Debian's default (event) alongside the
 # already-enabled prefork, which Apache refuses to start with ("More
-# than one MPM loaded"). Force prefork as the only one enabled.
-RUN a2dismod mpm_event mpm_worker 2>/dev/null; \
-    a2enmod mpm_prefork rewrite \
+# than one MPM loaded"). a2dismod can silently no-op depending on prior
+# state, so remove the conflicting mods-enabled symlinks directly instead
+# of relying on its exit code.
+RUN rm -f /etc/apache2/mods-enabled/mpm_event.load /etc/apache2/mods-enabled/mpm_event.conf \
+          /etc/apache2/mods-enabled/mpm_worker.load /etc/apache2/mods-enabled/mpm_worker.conf \
+    && a2enmod mpm_prefork rewrite \
     && sed -ri -e 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
