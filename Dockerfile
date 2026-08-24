@@ -1,5 +1,11 @@
 FROM php:8.2-apache
 
+# unzip is required by Composer to extract downloaded packages - without
+# it (and no zip PHP extension either), composer install fails outright
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip git \
+    && rm -rf /var/lib/apt/lists/*
+
 # mysqli + fileinfo are required by composer.json (fileinfo ships with PHP
 # core but isn't always enabled by default in this base image)
 RUN docker-php-ext-install mysqli fileinfo
