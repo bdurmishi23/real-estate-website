@@ -13,7 +13,14 @@ RUN docker-php-ext-install mysqli fileinfo
 # The app relies on .htaccess for RewriteRule-based routing and for
 # blocking direct access to src/, tests/, database/, vendor/, .env - both
 # need Apache modules/config this base image doesn't turn on by default.
-RUN a2enmod rewrite \
+#
+# mod_php only works with the prefork MPM, not the threaded worker/event
+# ones - installing unzip/git above can retrigger apache2's package
+# postinst hooks and re-enable Debian's default (event) alongside the
+# already-enabled prefork, which Apache refuses to start with ("More
+# than one MPM loaded"). Force prefork as the only one enabled.
+RUN a2dismod mpm_event mpm_worker 2>/dev/null; \
+    a2enmod mpm_prefork rewrite \
     && sed -ri -e 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
