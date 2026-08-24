@@ -21,10 +21,11 @@ RUN docker-php-ext-install mysqli fileinfo
 # than one MPM loaded"). a2dismod can silently no-op depending on prior
 # state, so remove the conflicting mods-enabled symlinks directly instead
 # of relying on its exit code.
-RUN rm -f /etc/apache2/mods-enabled/mpm_event.load /etc/apache2/mods-enabled/mpm_event.conf \
-          /etc/apache2/mods-enabled/mpm_worker.load /etc/apache2/mods-enabled/mpm_worker.conf \
+RUN rm -f /etc/apache2/mods-enabled/mpm_*.load /etc/apache2/mods-enabled/mpm_*.conf \
     && a2enmod mpm_prefork rewrite \
-    && sed -ri -e 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
+    && sed -ri -e 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
+    && echo "=== mods-enabled after fix ===" \
+    && ls -la /etc/apache2/mods-enabled/ | grep -i mpm
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
