@@ -1,0 +1,31 @@
+FROM php:8.2-apache
+
+# mysqli + fileinfo are required by composer.json (fileinfo ships with PHP
+# core but isn't always enabled by default in this base image)
+RUN docker-php-ext-install mysqli fileinfo
+
+# The app relies on .htaccess for RewriteRule-based routing and for
+# blocking direct access to src/, tests/, database/, vendor/, .env - both
+# need Apache modules/config this base image doesn't turn on by default.
+RUN a2enmod rewrite \
+    && sed -ri -e 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+# Copy only the composer manifests first so this layer is cached unless
+# dependencies actually change
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --optimize-autoloader
+
+COPY . .
+
+RUN mkdir -p uploads/properties uploads/profile_pics \
+    && chown -R www-data:www-data uploads
+
+EXPOSE 80
+
+# Railway assigns a dynamic $PORT at runtime (not at build time), so the
+# listen port has to be patched into Apache's config at container startup
+CMD sh -c "sed -i \"s/80/\${PORT:-80}/g\" /etc/apache2/ports.conf /etc/apache2/sites-available/000-default.conf && apache2-foreground"

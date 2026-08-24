@@ -88,7 +88,7 @@ The app is deployed with zero code restructuring — same flat entry-point layou
 
 1. **Push to GitHub** (Railway deploys from a connected repo).
 2. **New Railway project → Add a MySQL database** (from Railway's database templates).
-3. **New service → Deploy from GitHub repo** (this repo). Railway's Nixpacks builder detects PHP via `composer.json`; the committed `Procfile` (`web: heroku-php-apache2 .`) tells it to serve via real Apache so `.htaccess` rules are honored - without this, the internals `.htaccess` protects would be served as plain static files.
+3. **New service → Deploy from GitHub repo** (this repo). It deploys from the committed `Dockerfile` (`php:8.2-apache`) rather than Railway's Nixpacks auto-detection - Nixpacks' PHP provider serves via nginx + php-fpm, which ignores `.htaccess` entirely, so it wouldn't enforce the internals-blocking rules below. The Dockerfile enables `mod_rewrite` and `AllowOverride All` so `.htaccess` actually applies, same as local Apache/XAMPP.
 4. **Set environment variables** on the PHP service (Settings → Variables) - reference the MySQL service's own variables rather than hardcoding them:
    - `DB_HOST` → the MySQL service's host variable
    - `DB_PORT` → its port variable
