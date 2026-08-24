@@ -4,9 +4,20 @@ include __DIR__ . '/includes/db.php';
 
 use App\Csrf;
 use App\Models\PropertyModel;
+use App\Models\SavedPropertyModel;
 
-//properties from database
-$properties = (new PropertyModel($conn))->activeListings(12);
+//properties from database - filtered by search query if one was submitted
+$propertyModel = new PropertyModel($conn);
+$search_query = trim($_GET['q'] ?? '');
+$properties = $search_query !== ''
+    ? $propertyModel->search($search_query)
+    : $propertyModel->activeListings(12);
+
+// which of these are already saved by the current user, so the Save button
+// starts in the right state instead of only finding out after a click
+$saved_property_ids = isset($_SESSION['user_id'])
+    ? (new SavedPropertyModel($conn))->savedPropertyIds((int) $_SESSION['user_id'])
+    : [];
 ?>
 
 <!DOCTYPE html>
@@ -21,19 +32,37 @@ $properties = (new PropertyModel($conn))->activeListings(12);
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <style>
         :root {
-            --black: #000000;
+            --black: #0b0b0c;
+            --charcoal: #17171a;
             --gold: #C4B17D;
-            --light-gold: #D8C499;
+            --light-gold: #E3D6AE;
+            --gold-deep: #a8925a;
             --white: #FFFFFF;
-            --gray: #666666;
-            --light-gray: #888888;
-            --dark-overlay: rgba(0, 0, 0, 0.5);
-            --section-bg: #FAFAFA;
+            --off-white: #FAF9F6;
+            --gray: #6b6b6b;
+            --gray-dark: #3d3d3d;
+            --light-gray: #9a9a9a;
+            --line: rgba(11, 11, 12, 0.08);
+            --section-bg: #F7F5F1;
+            --shadow-sm: 0 4px 14px rgba(11, 11, 12, 0.06);
+            --shadow-md: 0 12px 32px rgba(11, 11, 12, 0.10);
+            --shadow-lg: 0 24px 56px rgba(11, 11, 12, 0.16);
+            --shadow-gold: 0 16px 36px rgba(196, 177, 125, 0.35);
+            --radius-sm: 10px;
+            --radius-md: 18px;
+            --radius-lg: 28px;
+            --ease: cubic-bezier(.22, 1, .36, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
         }
 
         body {
@@ -43,10 +72,15 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             background-color: var(--section-bg);
         }
 
+        img {
+            max-width: 100%;
+        }
 
+        /* ===== Navbar ===== */
         .navbar {
-            background-color: var(--black);
-            padding: 15px 0;
+            background: linear-gradient(180deg, var(--black) 0%, var(--charcoal) 100%);
+            box-shadow: var(--shadow-md);
+            padding: 16px 0;
             position: sticky;
             top: 0;
             z-index: 1000;
@@ -56,8 +90,8 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             color: var(--gold);
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            font-size: 1.5rem;
+            letter-spacing: 1.5px;
+            font-size: clamp(1.1rem, 1.5vw, 1.4rem);
         }
 
         .nav-link {
@@ -79,43 +113,31 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             bottom: -5px;
             left: 0;
             background-color: var(--gold);
-            transition: width 0.3s ease;
+            transition: width 0.3s var(--ease);
         }
 
         .nav-link:hover::after {
             width: 100%;
         }
 
+        /* ===== Hero ===== */
         .hero-section {
             position: relative;
-            height: 60vh;
+            min-height: 66vh;
+            background:
+                linear-gradient(180deg, rgba(11,11,12,0.6) 0%, rgba(11,11,12,0.35) 45%, rgba(11,11,12,0.72) 100%),
+                url('assets/images/homepage.jpg');
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             overflow: hidden;
-            margin-bottom: 100px;
-        }
-
-        .hero-image-container {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-        }
-
-        .hero-image {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            clip-path: polygon(0 0, 100% 0, 100% 80%, 0 100%);
+            padding: 80px 20px 70px;
         }
 
         .hero-content {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 80%;
-            max-width: 1200px;
+            width: min(92%, 900px);
             text-align: center;
             color: var(--white);
             z-index: 2;
@@ -123,101 +145,147 @@ $properties = (new PropertyModel($conn))->activeListings(12);
 
         .hero-title {
             font-weight: 700;
-            font-size: 3.5rem;
-            margin-bottom: 20px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            font-size: clamp(2.2rem, 5vw, 3.4rem);
+            margin-bottom: 16px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
         }
 
         .hero-subtitle {
-            font-size: 1.2rem;
-            margin-bottom: 30px;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            font-size: clamp(1rem, 1.6vw, 1.2rem);
+            color: rgba(255, 255, 255, 0.88);
+            margin-bottom: 34px;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
         }
 
         .hero-search-box {
-            background-color: rgba(255, 255, 255, 0.9);
-            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(10px);
+            border-radius: var(--radius-lg);
             padding: 30px;
-            max-width: 800px;
+            max-width: 760px;
             margin: 0 auto;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            box-shadow: var(--shadow-lg);
         }
 
         .search-title {
             color: var(--black);
-            font-weight: 600;
-            margin-bottom: 20px;
-            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 18px;
+            font-size: 1.3rem;
+            text-align: left;
         }
 
         .search-form {
             display: flex;
-            gap: 15px;
+            gap: 12px;
             flex-wrap: wrap;
         }
 
-        .search-input {
+        .search-input-wrap {
             flex-grow: 1;
-            min-width: 200px;
-            padding: 15px 20px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            font-size: 1rem;
+            min-width: 220px;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-input-wrap i {
+            position: absolute;
+            left: 18px;
+            color: var(--gold-deep);
+            font-size: 0.95rem;
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 15px 18px 15px 46px;
+            border: 1.5px solid var(--line);
+            border-radius: 50px;
+            font-size: 0.98rem;
+            font-family: inherit;
+            background: var(--off-white);
+            transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 0 4px rgba(196, 177, 125, 0.18);
+            background: var(--white);
         }
 
         .search-btn {
-            background-color: var(--gold);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: linear-gradient(135deg, var(--light-gold), var(--gold) 55%, var(--gold-deep));
             color: var(--black);
             border: none;
-            padding: 15px 30px;
-            border-radius: 6px;
-            font-weight: 600;
+            padding: 15px 32px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.98rem;
             cursor: pointer;
-            transition: all 0.3s ease;
+            transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), filter 0.25s var(--ease);
+            white-space: nowrap;
         }
 
         .search-btn:hover {
-            background-color: var(--light-gold);
             transform: translateY(-2px);
+            box-shadow: var(--shadow-gold);
+            filter: brightness(1.04);
         }
 
+        .search-btn:active {
+            transform: translateY(0);
+        }
+
+        /* ===== Property listings ===== */
         .property-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-            gap: 30px;
-            margin: 60px auto;
-            max-width: 1200px;
-            padding: 0 20px;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 28px;
+            margin: 0 auto 80px;
+            max-width: 1280px;
+            padding: 0 24px;
         }
 
         .property-card {
             background-color: var(--white);
-            border-radius: 10px;
+            border-radius: var(--radius-md);
             overflow: hidden;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
-            transition: all 0.3s ease;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--line);
+            transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease);
+            display: flex;
+            flex-direction: column;
         }
 
         .property-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-md);
         }
 
         .property-badge {
             position: absolute;
-            top: 20px;
-            left: 20px;
-            background-color: var(--gold);
+            top: 16px;
+            left: 16px;
+            background: linear-gradient(135deg, var(--light-gold), var(--gold-deep));
             color: var(--black);
-            padding: 5px 15px;
-            border-radius: 20px;
-            font-weight: 600;
-            font-size: 0.8rem;
+            padding: 6px 16px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            box-shadow: var(--shadow-sm);
             z-index: 2;
         }
 
         .property-image-container {
-            height: 250px;
+            height: 230px;
             position: relative;
             overflow: hidden;
         }
@@ -226,112 +294,194 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             width: 100%;
             height: 100%;
             object-fit: cover;
-            transition: transform 0.5s ease;
+            transition: transform 0.6s var(--ease);
         }
 
         .property-card:hover .property-image {
-            transform: scale(1.05);
+            transform: scale(1.06);
         }
 
         .property-details {
-            padding: 25px;
+            padding: 22px 24px 24px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
         }
 
         .property-price {
             font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--gold);
-            margin-bottom: 10px;
+            font-weight: 800;
+            color: var(--gold-deep);
+            margin-bottom: 8px;
         }
 
         .property-title {
-            font-weight: 600;
-            font-size: 1.2rem;
+            font-weight: 700;
+            font-size: 1.12rem;
             margin-bottom: 10px;
-            line-height: 1.4;
+            line-height: 1.35;
         }
 
         .property-address {
             color: var(--gray);
-            margin-bottom: 15px;
+            font-size: 0.9rem;
+            margin-bottom: 16px;
             display: flex;
             align-items: center;
         }
 
         .property-address i {
             margin-right: 8px;
-            color: var(--gold);
+            color: var(--gold-deep);
         }
 
         .property-features {
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 8px;
             margin-bottom: 20px;
-            padding-top: 15px;
-            border-top: 1px solid #eee;
         }
 
         .feature {
             display: flex;
             align-items: center;
-            gap: 5px;
-            font-size: 0.9rem;
-            color: var(--gray);
+            gap: 6px;
+            font-size: 0.78rem;
+            color: var(--gray-dark);
+            background: var(--off-white);
+            border: 1px solid var(--line);
+            padding: 6px 12px;
+            border-radius: 50px;
         }
 
         .feature i {
-            color: var(--gold);
+            color: var(--gold-deep);
+            font-size: 0.72rem;
         }
 
-        .view-details-btn {
-            display: block;
-            text-align: center;
-            background-color: var(--black);
-            color: var(--white);
-            padding: 12px;
-            border-radius: 6px;
-            text-decoration: none;
+        .property-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px dashed var(--line);
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 11px 16px;
+            border-radius: 50px;
+            font-size: 0.85rem;
             font-weight: 600;
-            transition: all 0.3s ease;
+            cursor: pointer;
+            transition: all 0.25s var(--ease);
+            text-align: center;
+            white-space: nowrap;
         }
 
-        .view-details-btn:hover {
-            background-color: var(--gold);
+        .action-btn-primary {
+            background: linear-gradient(135deg, var(--light-gold), var(--gold) 55%, var(--gold-deep));
             color: var(--black);
+            border: none;
+        }
+
+        .action-btn-primary:hover {
+            filter: brightness(1.05);
+            box-shadow: var(--shadow-gold);
+        }
+
+        .action-btn-outline {
+            background-color: transparent;
+            border: 1px solid var(--line);
+            color: var(--gray-dark);
+        }
+
+        .action-btn-outline:hover {
+            background-color: var(--black);
+            border-color: var(--black);
+            color: var(--white);
+        }
+
+        .action-btn:disabled {
+            opacity: 0.65;
+            cursor: default;
         }
 
         .section-title-container {
             text-align: center;
-            margin-bottom: 50px;
+            margin: 64px auto 44px;
+            padding: 0 20px;
         }
 
         .section-title {
             font-weight: 700;
-            font-size: 2.5rem;
+            font-size: 2.3rem;
             position: relative;
             display: inline-block;
-            margin-bottom: 15px;
+            margin-bottom: 16px;
         }
 
         .section-title:after {
             content: '';
             position: absolute;
-            width: 50%;
+            width: 56px;
             height: 3px;
-            background-color: var(--gold);
-            bottom: -10px;
-            left: 25%;
+            background: linear-gradient(90deg, var(--light-gold), var(--gold-deep));
+            border-radius: 3px;
+            bottom: -12px;
+            left: 50%;
+            transform: translateX(-50%);
         }
 
         .section-subtitle {
             color: var(--gray);
-            font-size: 1.1rem;
+            font-size: 1.05rem;
             max-width: 700px;
             margin: 0 auto;
         }
 
+        .clear-search-link {
+            color: var(--gold-deep);
+            font-weight: 600;
+            text-decoration: none;
+        }
 
+        .clear-search-link:hover {
+            text-decoration: underline;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 70px 20px;
+            grid-column: 1 / -1;
+            background: var(--white);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--line);
+        }
+
+        .no-results i {
+            width: 72px;
+            height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            border-radius: 50%;
+            font-size: 1.8rem;
+            color: var(--gold-deep);
+            background: linear-gradient(135deg, var(--light-gold), rgba(196,177,125,0.15));
+        }
+
+        .no-results h3 {
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .no-results p {
+            color: var(--gray);
+        }
+
+        /* ===== Footer ===== */
         .social-links a {
             display: flex;
             align-items: center;
@@ -358,12 +508,11 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             font-size: 0.9rem;
         }
 
-
-        .footer {
+        #about-footer {
             background-color: #000;
             color: #fff;
             padding: 60px 0 0;
-            font-family: 'Helvetica Neue', Arial, sans-serif;
+            font-family: 'Montserrat', sans-serif;
         }
 
         .footer-container {
@@ -418,12 +567,6 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             color: #000;
         }
 
-        #about-footer {
-            background-color: #000;
-            color: #fff;
-            padding: 60px 0 0;
-            font-family: 'Montserrat', sans-serif;
-        }
         .footer-column {
             margin-bottom: 30px;
         }
@@ -521,36 +664,6 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             font-size: 13px;
             margin: 0;
         }
-        .action-btn {
-            padding: 8px 16px;
-            border-radius:60px;
-            font-size: 17px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: var(--transition);
-        }
-
-        .action-btn-primary {
-            background-color: var(--gold);
-            color: var(--white);
-            border: none;
-        }
-
-        .action-btn-primary:hover {
-            background-color: var(--light-gold);
-        }
-
-        .action-btn-outline {
-            background-color: transparent;
-            border: 1px solid var(--gold);
-            color: var(--gold);
-        }
-
-        .action-btn-outline:hover {
-            background-color: var(--gold);
-            color: white;
-        }
-
 
         @media (max-width: 768px) {
             .footer-container {
@@ -568,66 +681,23 @@ $properties = (new PropertyModel($conn))->activeListings(12);
         }
 
         @media (max-width: 992px) {
-            .hero-title {
-                font-size: 2.8rem;
-            }
-
-            .hero-subtitle {
-                font-size: 1.1rem;
-            }
-
             .search-form {
                 flex-direction: column;
             }
 
-            .search-input, .search-btn {
+            .search-input-wrap, .search-btn {
                 width: 100%;
             }
         }
 
-        .belvoir-logo {
-            position: absolute;
-            top: 30px;
-            left: 30px;
-            z-index: 10;
-            color: #C4B17D !important;
-            font-size: 1.2rem;
-            text-decoration: none;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-        }
-
-        .belvoir-logo i {
-            font-size: 1.5rem;
-        }
-
-        @media (max-width: 768px) {
-            .belvoir-logo {
-                position: static;
-                text-align: center;
-                margin-bottom: 2rem;
-                padding-top: 20px;
-                width: 100%;
-                justify-content: center;
-            }
-        }
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
         @media (max-width: 768px) {
             .hero-section {
-                height: 70vh;
-            }
-
-            .hero-image {
-                clip-path: polygon(0 0, 100% 0, 100% 90%, 0 100%);
-            }
-
-            .hero-title {
-                font-size: 2.2rem;
+                min-height: 60vh;
+                padding: 100px 16px 50px;
             }
 
             .section-title {
-                font-size: 2rem;
+                font-size: 1.8rem;
             }
 
             .property-grid {
@@ -636,28 +706,84 @@ $properties = (new PropertyModel($conn))->activeListings(12);
         }
 
         @media (max-width: 576px) {
-            .hero-section {
-                height: 60vh;
-                margin-bottom: 60px;
-            }
-
-            .hero-title {
-                font-size: 1.8rem;
-            }
-
             .hero-search-box {
                 padding: 20px;
             }
 
             .search-title {
-                font-size: 1.2rem;
+                font-size: 1.1rem;
             }
         }
 
+        /* ===== Toast notifications ===== */
+        #toastContainer {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 3000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
 
+        .app-toast {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--white);
+            border-radius: 14px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--line);
+            padding: 14px 18px;
+            min-width: 260px;
+            max-width: 360px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--gray-dark);
+            transform: translateX(120%);
+            opacity: 0;
+            transition: transform 0.35s var(--ease), opacity 0.35s var(--ease);
+            pointer-events: auto;
+        }
+
+        .app-toast.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .app-toast i {
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        .app-toast-success {
+            border-left: 3px solid #1e7a46;
+        }
+
+        .app-toast-success i {
+            color: #1e7a46;
+        }
+
+        .app-toast-error {
+            border-left: 3px solid #b3261e;
+        }
+
+        .app-toast-error i {
+            color: #b3261e;
+        }
+
+        .app-toast-info {
+            border-left: 3px solid var(--gold-deep);
+        }
+
+        .app-toast-info i {
+            color: var(--gold-deep);
+        }
     </style>
 </head>
 <body>
+<div id="toastContainer"></div>
 
 <nav class="navbar navbar-expand-lg navbar-dark">
     <div class="container">
@@ -694,28 +820,49 @@ $properties = (new PropertyModel($conn))->activeListings(12);
 </nav>
 
 <section class="hero-section">
-    <div class="hero-image-container">
-        <img src="https://images.unsplash.com/photo-1605276374104-dee2a0ed3cd6?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1470&q=80"
-             alt="Luxury Properties" class="hero-image">
-        <div class="hero-overlay"></div>
-    </div>
-
     <div class="hero-content">
         <h1 class="hero-title">Live Exceptionally.</h1>
         <p class="hero-subtitle">From cozy apartments to luxury estates—find your place in the world.</p>
 
-
+        <div class="hero-search-box">
+            <h3 class="search-title">Find Your Property</h3>
+            <form class="search-form" action="property-details.php" method="GET">
+                <div class="search-input-wrap">
+                    <i class="fas fa-search"></i>
+                    <input type="text" name="q" class="search-input" placeholder="Search by location, property type..." value="<?php echo htmlspecialchars($search_query); ?>">
+                </div>
+                <button type="submit" class="search-btn">
+                    <i class="fas fa-search"></i>Search
+                </button>
+            </form>
+        </div>
     </div>
 </section>
 
 <!--property listings -->
 <div class="section-title-container">
-    <h2 class="section-title">Featured Properties</h2>
-    <p class="section-subtitle">Explore our curated selection of luxury homes and estates</p>
+    <?php if ($search_query !== ''): ?>
+        <h2 class="section-title">Search Results</h2>
+        <p class="section-subtitle">
+            <?php echo count($properties); ?> propert<?php echo count($properties) === 1 ? 'y' : 'ies'; ?> matching "<?php echo htmlspecialchars($search_query); ?>" —
+            <a href="property-details.php" class="clear-search-link">Clear search</a>
+        </p>
+    <?php else: ?>
+        <h2 class="section-title">Featured Properties</h2>
+        <p class="section-subtitle">Explore our curated selection of luxury homes and estates</p>
+    <?php endif; ?>
 </div>
 
 <div class="property-grid">
+    <?php if (empty($properties)): ?>
+        <div class="no-results">
+            <i class="fas fa-magnifying-glass"></i>
+            <h3>No properties found</h3>
+            <p>Try a different location, property type, or <a href="property-details.php" class="clear-search-link">browse all listings</a>.</p>
+        </div>
+    <?php endif; ?>
     <?php foreach($properties as $property): ?>
+        <?php $isSaved = in_array((int) $property['property_id'], $saved_property_ids, true); ?>
         <div class="property-card">
             <div class="property-image-container">
                 <span class="property-badge"><?php echo htmlspecialchars($property['transaction_type']); ?></span>
@@ -744,12 +891,12 @@ $properties = (new PropertyModel($conn))->activeListings(12);
                         <?php echo htmlspecialchars($property['sq_ft']); ?> sqft
                     </span>
                 </div>
-                <div class="property-actions text-left mt-3">
-                    <button class="action-btn action-btn-primary save-btn" data-property-id="<?= $property['property_id'] ?>">
-                        <i class="fas fa-heart"></i> Save
+                <div class="property-actions">
+                    <button class="action-btn <?= $isSaved ? 'action-btn-primary saved' : 'action-btn-outline' ?> save-btn" data-property-id="<?= $property['property_id'] ?>">
+                        <i class="fas fa-heart"></i> <?= $isSaved ? 'Saved' : 'Save' ?>
                     </button>
 
-                    <a href="#" style="text-decoration: none;" class="action-btn action-btn-primary" onclick="openPropertyModal(<?= $property['property_id'] ?>)">
+                    <a href="javascript:void(0);" style="text-decoration: none;" class="action-btn action-btn-primary" onclick="openPropertyModal(<?= $property['property_id'] ?>)">
                         <i class="fas fa-eye"></i> View Details
                     </a>
                 </div>
@@ -812,35 +959,68 @@ $properties = (new PropertyModel($conn))->activeListings(12);
 <script>
     const CSRF_TOKEN = "<?= \App\Csrf::token() ?>";
 
-    document.addEventListener('DOMContentLoaded', function() {
-        // hover effect
-        document.querySelectorAll('.property-card').forEach(card => {
-            card.addEventListener('mouseenter', function() {
-                const img = this.querySelector('.property-image');
-                img.style.transform = 'scale(1.05)';
-            });
+    // toast notifications, replaces alert()
+    function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `app-toast app-toast-${type}`;
 
-            card.addEventListener('mouseleave', function() {
-                const img = this.querySelector('.property-image');
-                img.style.transform = 'scale(1)';
-            });
+        const icons = { success: 'fa-circle-check', error: 'fa-circle-exclamation', info: 'fa-heart' };
+        const icon = document.createElement('i');
+        icon.className = `fas ${icons[type] || icons.success}`;
+        const text = document.createElement('span');
+        text.textContent = message;
+
+        toast.appendChild(icon);
+        toast.appendChild(text);
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => toast.classList.add('show'));
+
+        setTimeout(() => {
+            toast.classList.remove('show');
+            toast.addEventListener('transitionend', () => toast.remove(), { once: true });
+        }, 3000);
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // close the mobile menu when tapping a link inside it or anywhere outside it
+        const navbarCollapse = document.getElementById('navbarNav');
+        const navbarToggler = document.querySelector('.navbar-toggler');
+
+        function closeNavbarCollapse() {
+            if (navbarCollapse.classList.contains('show')) {
+                bootstrap.Collapse.getOrCreateInstance(navbarCollapse).hide();
+            }
+        }
+
+        navbarCollapse.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', closeNavbarCollapse);
         });
 
-
-        const searchForm = document.querySelector('.search-form');
-        if (searchForm) {
-            searchForm.addEventListener('submit', function(e) {
-                e.preventDefault();
-
-                alert('Search functionality would be implemented here');
-            });
-        }
+        document.addEventListener('click', function (e) {
+            if (!navbarCollapse.contains(e.target) && !navbarToggler.contains(e.target)) {
+                closeNavbarCollapse();
+            }
+        });
     });
+
+    function setSaveButtonState(button, saved) {
+        button.classList.toggle('saved', saved);
+        button.classList.toggle('action-btn-primary', saved);
+        button.classList.toggle('action-btn-outline', !saved);
+        button.innerHTML = `<i class="fas fa-heart"></i> ${saved ? 'Saved' : 'Save'}`;
+    }
+
     document.querySelectorAll('.save-btn').forEach(button => {
         button.addEventListener('click', function () {
             const propertyId = this.dataset.propertyId;
+            const wasSaved = this.classList.contains('saved');
+            const endpoint = wasSaved ? 'remove_saved_property.php' : 'save_property.php';
 
-            fetch('save_property.php', {
+            this.disabled = true;
+
+            fetch(endpoint, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                 body: 'property_id=' + encodeURIComponent(propertyId) + '&csrf_token=' + encodeURIComponent(CSRF_TOKEN)
@@ -848,25 +1028,27 @@ $properties = (new PropertyModel($conn))->activeListings(12);
                 .then(response => response.text())
                 .then(data => {
                     data = data.trim();
+                    this.disabled = false;
 
                     if (data === 'login') {
                         window.location.href = 'login.php';
                     } else if (data === 'success') {
-                        this.innerHTML = '<i class="fas fa-check-circle"></i> Saved';
-                        this.classList.remove('btn-outline-dark');
-                        this.classList.add('btn-success');
-                        this.disabled = true;
-                    } else if (data === 'already_saved') {
-                        alert("This property is already saved to your list.");
+                        setSaveButtonState(this, !wasSaved);
+                        showToast(wasSaved ? 'Removed from saved homes.' : 'Property saved.', wasSaved ? 'info' : 'success');
+                    } else if (data === 'already_saved' || data === 'not_found') {
+                        // page's saved state was out of date (e.g. changed in another tab) -
+                        // just sync the button instead of treating it as an error
+                        setSaveButtonState(this, data === 'already_saved');
                     } else if (data === 'forbidden') {
-                        alert("Only buyers are allowed to save properties.");
+                        showToast("Only buyers are allowed to save properties.", 'error');
                     } else {
-                        alert("Something went wrong. Please try again.");
+                        showToast("Something went wrong. Please try again.", 'error');
                     }
                 })
                 .catch(err => {
                     console.error(err);
-                    alert("An error occurred while saving the property.");
+                    this.disabled = false;
+                    showToast("An error occurred while saving the property.", 'error');
                 });
         });
     });
@@ -883,7 +1065,7 @@ $properties = (new PropertyModel($conn))->activeListings(12);
             })
             .catch(err => {
                 console.error(err);
-                alert("Failed to load property details.");
+                showToast("Failed to load property details.", 'error');
             });
     }
 </script>

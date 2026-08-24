@@ -19,10 +19,32 @@ final class UserModel
         return $stmt->get_result()->fetch_assoc() ?: null;
     }
 
-    /** @return array<int,array<string,mixed>> all seller accounts, for the public "our agents" listing */
+    /**
+     * @return array<int,array<string,mixed>> every seller account, ranked best-first for the
+     *   public "our sellers" listing - by completed deals (sales + rentals) closed this
+     *   calendar month, then by all-time completed deals as a tiebreaker/fallback so the
+     *   ranking still means something (and isn't just insertion order) for sellers with no
+     *   activity yet this month. Each row carries 'monthly_sales' and 'total_sales' counts
+     *   so the view can decide whether a "top this month" badge is actually earned.
+     */
     public function sellers(): array
     {
-        $stmt = $this->conn->prepare("SELECT user_id, first_name, last_name, phone, email, bio, profile_pic FROM users WHERE role = 'seller'");
+        $stmt = $this->conn->prepare("
+            SELECT u.user_id, u.first_name, u.last_name, u.phone, u.email, u.bio, u.profile_pic,
+                (SELECT COUNT(*) FROM user_transactions t
+                 JOIN properties p ON p.property_id = t.property_id
+                 WHERE p.user_id = u.user_id AND t.status = 'completed'
+                   AND t.transaction_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+                   AND t.transaction_date < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+                ) AS monthly_sales,
+                (SELECT COUNT(*) FROM user_transactions t
+                 JOIN properties p ON p.property_id = t.property_id
+                 WHERE p.user_id = u.user_id AND t.status = 'completed'
+                ) AS total_sales
+            FROM users u
+            WHERE u.role = 'seller'
+            ORDER BY monthly_sales DESC, total_sales DESC, u.user_id ASC
+        ");
         $stmt->execute();
 
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);

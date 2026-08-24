@@ -51,4 +51,35 @@ final class UserModelTest extends DatabaseTestCase
         $model = new UserModel(static::$conn);
         $this->assertNull($model->role(999999));
     }
+
+    public function testSellersRanksByMonthlyThenTotalCompletedSales(): void
+    {
+        $topThisMonth = $this->insertUser(['username' => 'top_' . uniqid()]);
+        $steadyAllTime = $this->insertUser(['username' => 'steady_' . uniqid()]);
+        $noSales = $this->insertUser(['username' => 'nosales_' . uniqid()]);
+
+        $topProperty = $this->insertProperty($topThisMonth);
+        $steadyProperty = $this->insertProperty($steadyAllTime);
+        $this->insertProperty($noSales);
+
+        // top-this-month seller: two completed deals this month
+        $this->insertTransaction($topProperty, ['transaction_date' => date('Y-m-15'), 'status' => 'completed']);
+        $this->insertTransaction($topProperty, ['transaction_date' => date('Y-m-16'), 'status' => 'completed']);
+
+        // steady seller: nothing this month, but completed deals last month -
+        // should still rank above the seller with zero completed sales ever
+        $this->insertTransaction($steadyProperty, ['transaction_date' => date('Y-m-d', strtotime('-2 months')), 'status' => 'completed']);
+        // a pending transaction shouldn't count toward either seller's ranking
+        $this->insertTransaction($steadyProperty, ['transaction_date' => date('Y-m-d'), 'status' => 'pending']);
+
+        $model = new UserModel(static::$conn);
+        $ranked = array_column($model->sellers(), null, 'user_id');
+
+        $this->assertSame([$topThisMonth, $steadyAllTime, $noSales], array_keys($ranked));
+        $this->assertSame(2, (int) $ranked[$topThisMonth]['monthly_sales']);
+        $this->assertSame(2, (int) $ranked[$topThisMonth]['total_sales']);
+        $this->assertSame(0, (int) $ranked[$steadyAllTime]['monthly_sales']);
+        $this->assertSame(1, (int) $ranked[$steadyAllTime]['total_sales']);
+        $this->assertSame(0, (int) $ranked[$noSales]['total_sales']);
+    }
 }

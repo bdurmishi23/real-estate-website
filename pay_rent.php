@@ -41,7 +41,7 @@ $next_date = date('Y-m-d', strtotime($data['transaction_date'] . ' +1 month'));
 $property_id = (int) $data['property_id'];
 
 if (!$transactions->existsForDate($user_id, $property_id, $next_date)) {
-    $transactions->createRental($user_id, $property_id, $next_date, (float) $data['amount']);
+    $transactions->createRental($user_id, null, $property_id, $next_date, (float) $data['amount']);
 }
 
 echo "success";

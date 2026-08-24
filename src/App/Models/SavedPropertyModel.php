@@ -25,6 +25,16 @@ final class SavedPropertyModel
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
 
+    /** @return array<int,int> property IDs this user has saved - cheap to check against when rendering listings */
+    public function savedPropertyIds(int $userId): array
+    {
+        $stmt = $this->conn->prepare("SELECT property_id FROM saved_properties WHERE user_id = ?");
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+
+        return array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'property_id');
+    }
+
     public function isSaved(int $userId, int $propertyId): bool
     {
         $stmt = $this->conn->prepare("SELECT 1 FROM saved_properties WHERE user_id = ? AND property_id = ?");

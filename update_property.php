@@ -13,13 +13,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::requireValid();
 
     $property_id = (int)$_POST['property_id'];
-    $title = $_POST['title'];
-    $description = $_POST['description'];
-    $price = (float) $_POST['price'];
+    $data = [
+        'title' => $_POST['title'] ?? '',
+        'description' => $_POST['description'] ?? '',
+        'property_type' => $_POST['property_type'] ?? '',
+        'transaction_type' => $_POST['transaction_type'] ?? '',
+        'address' => $_POST['address'] ?? '',
+        'city' => $_POST['city'] ?? '',
+        'state' => $_POST['state'] ?? '',
+        'zip_code' => $_POST['zip_code'] ?? '',
+        'price' => (float) ($_POST['price'] ?? 0),
+        'bedrooms' => (int) ($_POST['bedrooms'] ?? 0),
+        'bathrooms' => (int) ($_POST['bathrooms'] ?? 0),
+        'sq_ft' => (int) ($_POST['sq_ft'] ?? 0),
+    ];
 
-    if ($price < 0) {
+    if ($data['price'] < 0 || $data['bedrooms'] < 0 || $data['bathrooms'] < 0 || $data['sq_ft'] < 0) {
         http_response_code(422);
-        die("Error updating property: price cannot be negative.");
+        die("Error updating property: price, bedrooms, bathrooms, and square footage cannot be negative.");
     }
 
     $properties = new PropertyModel($conn);
@@ -39,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        $updated = $properties->updateOwned($property_id, $user_id, $title, $description, $price, $newImagePath);
+        $updated = $properties->updateOwned($property_id, $user_id, $data, $newImagePath);
     } catch (\mysqli_sql_exception $e) {
         http_response_code(422);
         die("Error updating property: please check the values you entered.");

@@ -32,6 +32,24 @@ final class PropertyModelTest extends DatabaseTestCase
         $this->assertFalse($model->isOwnedBy($propertyId, $stranger));
     }
 
+    private function sampleUpdateData(array $overrides = []): array
+    {
+        return array_merge([
+            'title' => 'New Title',
+            'description' => 'new desc',
+            'property_type' => 'Villa',
+            'transaction_type' => 'Sale',
+            'address' => '456 New St',
+            'city' => 'Newville',
+            'state' => 'New State',
+            'zip_code' => '11111',
+            'price' => 250000.0,
+            'bedrooms' => 3,
+            'bathrooms' => 2,
+            'sq_ft' => 1200,
+        ], $overrides);
+    }
+
     public function testUpdateOwnedRefusesNonOwner(): void
     {
         $owner = $this->insertUser(['username' => 'owner_' . uniqid()]);
@@ -39,7 +57,7 @@ final class PropertyModelTest extends DatabaseTestCase
         $propertyId = $this->insertProperty($owner, ['title' => 'Original Title']);
 
         $model = new PropertyModel(static::$conn);
-        $model->updateOwned($propertyId, $stranger, 'Hacked Title', 'desc', 1.0, null);
+        $model->updateOwned($propertyId, $stranger, $this->sampleUpdateData(['title' => 'Hacked Title']), null);
 
         $property = $model->find($propertyId);
         $this->assertSame('Original Title', $property['title']);
@@ -51,10 +69,13 @@ final class PropertyModelTest extends DatabaseTestCase
         $propertyId = $this->insertProperty($owner, ['title' => 'Original Title']);
 
         $model = new PropertyModel(static::$conn);
-        $result = $model->updateOwned($propertyId, $owner, 'New Title', 'new desc', 250000.0, null);
+        $result = $model->updateOwned($propertyId, $owner, $this->sampleUpdateData(), null);
 
         $this->assertTrue($result);
-        $this->assertSame('New Title', $model->find($propertyId)['title']);
+        $updated = $model->find($propertyId);
+        $this->assertSame('New Title', $updated['title']);
+        $this->assertSame('Villa', $updated['property_type']);
+        $this->assertSame(3, (int) $updated['bedrooms']);
     }
 
     public function testDeleteOwnedRefusesNonOwner(): void

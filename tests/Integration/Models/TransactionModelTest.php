@@ -15,7 +15,7 @@ final class TransactionModelTest extends DatabaseTestCase
         $propertyId = $this->insertProperty($seller);
 
         $model = new TransactionModel(static::$conn);
-        $model->createRental($buyer, $propertyId, '2026-01-01', 500.0);
+        $model->createRental($buyer, null, $propertyId, '2026-01-01', 500.0);
         $transactionId = (int) static::$conn->insert_id;
 
         $this->assertNotNull($model->findOwnedRental($transactionId, $buyer));
@@ -29,10 +29,10 @@ final class TransactionModelTest extends DatabaseTestCase
         $propertyId = $this->insertProperty($seller);
 
         $model = new TransactionModel(static::$conn);
-        $model->createRental($buyer, $propertyId, '2026-01-01', 500.0);
+        $model->createRental($buyer, null, $propertyId, '2026-01-01', 500.0);
 
         $this->assertFalse($model->existsForDate($buyer, $propertyId, '2026-02-01'));
-        $model->createRental($buyer, $propertyId, '2026-02-01', 500.0);
+        $model->createRental($buyer, null, $propertyId, '2026-02-01', 500.0);
         $this->assertTrue($model->existsForDate($buyer, $propertyId, '2026-02-01'));
     }
 
@@ -45,7 +45,19 @@ final class TransactionModelTest extends DatabaseTestCase
         $model = new TransactionModel(static::$conn);
         $this->assertFalse($model->existsForBuyerAndProperty($buyer, $propertyId));
 
-        $model->createPurchase($buyer, $propertyId, '2026-01-01', 100000.0);
+        $model->createPurchase($buyer, null, $propertyId, '2026-01-01', 100000.0);
         $this->assertTrue($model->existsForBuyerAndProperty($buyer, $propertyId));
+    }
+
+    public function testExternalBuyerWithoutAnAccountCanBeRecorded(): void
+    {
+        $seller = $this->insertUser(['username' => 'seller_' . uniqid()]);
+        $propertyId = $this->insertProperty($seller);
+
+        $model = new TransactionModel(static::$conn);
+        $this->assertFalse($model->existsForExternalBuyerAndProperty('Jane Off-Platform', $propertyId));
+
+        $this->assertTrue($model->createPurchase(null, 'Jane Off-Platform', $propertyId, '2026-01-01', 100000.0));
+        $this->assertTrue($model->existsForExternalBuyerAndProperty('Jane Off-Platform', $propertyId));
     }
 }

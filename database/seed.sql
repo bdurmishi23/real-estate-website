@@ -1,17 +1,23 @@
 -- Sample data for local development / demo purposes.
 -- All names, emails and reviews below are fictional placeholders.
+-- Seller profile photos (assets/images/seller_*.jpg) are AI-generated and do not depict real people.
 -- Every seeded account shares the password: Demo1234!
 -- Import after schema.sql: mysql -u root -p real_estate < database/seed.sql
 
 USE `real_estate`;
 
 INSERT INTO `users`
-  (`user_id`, `username`, `email`, `password_hash`, `role`, `first_name`, `last_name`, `phone`, `bio`, `city`, `state`, `zip_code`)
+  (`user_id`, `username`, `email`, `password_hash`, `role`, `first_name`, `last_name`, `phone`, `bio`, `city`, `state`, `zip_code`, `profile_pic`)
 VALUES
-  (1, 'agent_arben', 'agent.arben@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Arben', 'Krasniqi', '+355 69 100 1001', 'Residential specialist covering downtown Tirana.', 'Tirana', 'Tirana County', '1001'),
-  (2, 'agent_elira', 'agent.elira@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Elira', 'Basha', '+355 69 100 1002', 'Coastal properties agent based in Durrës.', 'Durrës', 'Durrës County', '2001'),
-  (3, 'agent_dritan', 'agent.dritan@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Dritan', 'Kelmendi', '+355 69 100 1003', 'Land and new-build specialist.', 'Vlorë', 'Vlorë County', '9401'),
-  (4, 'sara_buyer', 'sara.buyer@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'buyer', 'Sara', 'Lila', '+355 69 100 1004', NULL, 'Tirana', 'Tirana County', '1010');
+  (1, 'agent_arben', 'agent.arben@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Arben', 'Krasniqi', '+355 69 100 1001', 'Residential specialist covering downtown Tirana.', 'Tirana', 'Tirana County', '1001', 'assets/images/seller_arben.jpg'),
+  (2, 'agent_elira', 'agent.elira@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Elira', 'Basha', '+355 69 100 1002', 'Coastal properties agent based in Durrës.', 'Durrës', 'Durrës County', '2001', 'assets/images/seller_elira.jpg'),
+  (3, 'agent_dritan', 'agent.dritan@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Dritan', 'Kelmendi', '+355 69 100 1003', 'Land and new-build specialist.', 'Vlorë', 'Vlorë County', '9401', 'assets/images/seller_dritan.jpg'),
+  (4, 'sara_buyer', 'sara.buyer@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'buyer', 'Sara', 'Lila', '+355 69 100 1004', NULL, 'Tirana', 'Tirana County', '1010', NULL),
+  (5, 'agent_mira', 'agent.mira@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Mira', 'Hoxha', '+355 69 100 1005', 'Apartment specialist in the capital.', 'Tirana', 'Tirana County', '1001', NULL),
+  (6, 'agent_gent', 'agent.gent@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Gent', 'Berisha', '+355 69 100 1006', 'Family homes and townhouses across the north.', 'Shkodër', 'Shkodër County', '4001', NULL),
+  (7, 'agent_alma', 'agent.alma@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Alma', 'Krasniqi', '+355 69 100 1007', 'Central Albania relocation specialist.', 'Elbasan', 'Elbasan County', '3001', NULL),
+  (8, 'agent_ilir', 'agent.ilir@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Ilir', 'Toska', '+355 69 100 1008', 'Agricultural land and rural estates.', 'Fier', 'Fier County', '9301', NULL),
+  (9, 'agent_klea', 'agent.klea@example.com', '$2y$10$n2QtF2crx4YWD021AP826e3O.8/nqQ9aVcv.TOgLldZL0SPZ708RW', 'seller', 'Klea', 'Meta', '+355 69 100 1009', 'Southeastern lakeside and mountain properties.', 'Korçë', 'Korçë County', '7001', NULL);
 
 INSERT INTO `properties`
   (`property_id`, `title`, `description`, `price`, `property_type`, `transaction_type`, `address`, `city`, `state`, `zip_code`, `main_image`, `bedrooms`, `bathrooms`, `sq_ft`, `user_id`, `status`)

@@ -90,16 +90,19 @@ CREATE TABLE `saved_properties` (
 
 CREATE TABLE `user_transactions` (
   `transaction_id` int unsigned NOT NULL AUTO_INCREMENT,
-  `user_id` int unsigned NOT NULL,
+  `user_id` int unsigned DEFAULT NULL,
+  `buyer_name` varchar(150) DEFAULT NULL,
   `property_id` int unsigned NOT NULL,
   `transaction_type` enum('purchase','rental') NOT NULL,
   `transaction_date` date NOT NULL,
   `amount` decimal(12,2) NOT NULL,
   `status` enum('completed','pending') DEFAULT 'pending',
   `due_date` date DEFAULT NULL,
+  `buyer_confirmed` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`transaction_id`),
   KEY `user_id` (`user_id`),
   KEY `fk_property` (`property_id`),
   CONSTRAINT `fk_property` FOREIGN KEY (`property_id`) REFERENCES `properties` (`property_id`) ON DELETE CASCADE,
-  CONSTRAINT `user_transactions_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
+  CONSTRAINT `user_transactions_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_transaction_buyer` CHECK (`user_id` IS NOT NULL OR `buyer_name` IS NOT NULL)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

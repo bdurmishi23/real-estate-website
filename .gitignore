@@ -12,6 +12,9 @@ composer.phar
 .DS_Store
 Thumbs.db
 
+# Claude Code / AI assistant session data
+.claude/
+
 # Uploaded user content (not source) — keep the directory structure only
 /uploads/profile_pics/*
 /uploads/properties/*

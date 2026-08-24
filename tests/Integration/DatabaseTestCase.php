@@ -116,4 +116,36 @@ abstract class DatabaseTestCase extends TestCase
 
         return $stmt->insert_id;
     }
+
+    protected function insertTransaction(int $propertyId, array $overrides = []): int
+    {
+        $data = array_merge([
+            'user_id' => null,
+            'buyer_name' => 'Test Buyer',
+            'transaction_type' => 'purchase',
+            'transaction_date' => date('Y-m-d'),
+            'amount' => 100000.00,
+            'status' => 'completed',
+            'due_date' => null,
+        ], $overrides);
+
+        $stmt = static::$conn->prepare("
+            INSERT INTO user_transactions (user_id, buyer_name, property_id, transaction_type, transaction_date, amount, status, due_date)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->bind_param(
+            "isissdss",
+            $data['user_id'],
+            $data['buyer_name'],
+            $propertyId,
+            $data['transaction_type'],
+            $data['transaction_date'],
+            $data['amount'],
+            $data['status'],
+            $data['due_date']
+        );
+        $stmt->execute();
+
+        return $stmt->insert_id;
+    }
 }
